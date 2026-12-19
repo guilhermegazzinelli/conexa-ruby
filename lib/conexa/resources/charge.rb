@@ -18,13 +18,54 @@ module Conexa
   # @!attribute [r] customer_id
   #   @return [Integer] Customer ID
   # @!attribute [r] status
-  #   @return [String] Status: pending, paid, overdue, cancelled
+  #   @return [String] One of {STATUSES}. There is no +pending+ or +overdue+.
   # @!attribute [r] amount
   #   @return [Float] Charge amount
   # @!attribute [r] due_date
   #   @return [String] Due date
-  # @!attribute [r] paid_at
-  #   @return [String, nil] Payment date
+  # @!attribute [r] payment_date
+  #   @return [String, nil] Payment date. The API names it +paymentDate+; there is
+  #     no +paid_at+ field, so +charge.paid_at+ is always nil.
+  # @!attribute [r] billet
+  #   @return [ConexaObject, nil] The bank slip (boleto), when one exists, with
+  #     +status+ (one of {BILLET_STATUSES}), +url+ and +digitable_line+. Added in
+  #     the 2026-12 documentation of +GET /charge/:id+ and +GET /charges+.
+  # @!attribute [r] billet_url
+  #   @return [String, nil] URL of the boleto PDF. Still sent alongside {#billet}.
+  # @!attribute [r] billet_digitable_line
+  #   @return [String, nil] Boleto digitable line. Still sent alongside {#billet}.
+  #
+  # == Creating a charge
+  #
+  # +POST /charge+ takes +sales_ids+ (required) and, as of 2026-12:
+  #
+  # * +generate_billet+ [Boolean] issue a boleto for the charge (API default false)
+  # * +max_credit_card_installments+ [Integer] 1..12, the most instalments a card
+  #   payment may use; 1, the default, disables instalments
+  #
+  #   Conexa::Charge.create(sales_ids: [188087], generate_billet: true,
+  #                         max_credit_card_installments: 3)
+  #
+  # == Error codes worth branching on
+  #
+  # The 422 body carries +errors[].code+ (see {Conexa::ResponseError#api_errors}).
+  # Documented codes, grouped by what a caller can do:
+  #
+  # * +CHARGE_01+, +CHARGE_02+, +CHARGE_03+ the sales are not billable: more than
+  #   one customer, already invoiced, or missing/unavailable (+CHARGE_03+, 2026-12)
+  # * +CHARGE_04+, +CHARGE_05+ amounts do not add up (charge vs raw minus discount;
+  #   sum of sales vs raw amount). Recompute and resend
+  # * +CHARGE_06+ installments exceed the payment method's maximum
+  # * +CHARGE_11+ settle on a charge that is not open
+  # * +CHARGE_16+ the charge is already being processed: wait and re-read it
+  #   rather than retrying blindly
+  # * +CHARGE_17+ settlement failed after the card was charged; a refund is issued
+  # * +CHARGE_07+ paid amount differs from the instalments' sum; +CHARGE_08+ bank
+  #   cancellation failed; +CHARGE_09+ credit date inside the transaction block
+  #   period; +CHARGE_10+ settlement email failed; +CHARGE_12+ receiving
+  #   transaction failed; +CHARGE_13+ save failed; +CHARGE_14+ a required field is
+  #   missing (the message names it); +CHARGE_15+ saving the card instalment
+  #   settings failed; +CHARGE_00+ unexpected save error
   #
   class Charge < Model
     primary_key_attribute :charge_id
@@ -49,6 +90,12 @@ module Conexa
     # `pending` and `overdue` are in neither list, which is why the predicates
     # built on them never matched.
     FILTERABLE_STATUSES = (STATUSES - %w[excluded]).freeze
+
+    # The values `billet.status` can take, per the 2026-12 field table of
+    # `GET /charge/:id`. A charge without a boleto has no `billet` at all (or one
+    # with `notGenerated`), so check for `nil` before reading its status.
+    BILLET_STATUSES = %w[notGenerated processing issued failed paid overdue
+                         canceled expired protested].freeze
 
     # @return [Boolean]
     def paid?

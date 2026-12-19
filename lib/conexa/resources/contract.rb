@@ -60,6 +60,16 @@ module Conexa
   # @example End a contract
   #   Conexa::Contract.set_end_date(456, date: '2026-12-31')
   #
+  # == Signature error codes (2026-12)
+  #
+  # Requesting a signature (+POST /contract/:id/signature/request+) can answer
+  # +SIGNATURE_11+ (D4Sign initial authentication point differs from the
+  # identity requirements in Conexa), +SIGNATURE_12+ (more than one identity
+  # requirement enabled for the signer), +SIGNATURE_13+ (Conexa Sign: the
+  # responsible person's data is incomplete) and +SIGNATURE_14+ (D4Sign requires a
+  # type 2/3 digital certificate). All four are account configuration, not
+  # something a retry fixes.
+  #
   # == Attributes
   #
   # Checked against a live response, not only the collection — which omits

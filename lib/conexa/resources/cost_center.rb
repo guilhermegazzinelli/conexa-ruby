@@ -14,8 +14,18 @@ module Conexa
   #   @return [Integer] Cost center ID (also accessible as #id)
   # @!attribute [r] name
   #   @return [String] Cost center name
-  # @!attribute [r] is_active
-  #   @return [Boolean] Whether the cost center is active
+  # @!attribute [r] created_at
+  #   @return [String] Created at timestamp
+  # @!attribute [r] updated_at
+  #   @return [String] Updated at timestamp
+  #
+  # The documented response has no +is_active+ field (only +cost_center_id+,
+  # +name+ and the timestamps); +GET /costCenters+ filters on +is_active+ though.
+  #
+  # == Error codes worth branching on
+  #
+  # * +COST_CENTER_01+ (422) there is already a cost center with this name
+  #   (documented 2026-12)
   #
   class CostCenter < Model
     primary_key_attribute :cost_center_id

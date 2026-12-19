@@ -22,6 +22,22 @@ module Conexa
   # no update path at all. They were not probed, because probing them means
   # writing. Treat a 404 from either as expected rather than as a bug.
   #
+  # == Error codes worth branching on (2026-12)
+  #
+  # Validation, fixable by the caller: +CREDIT_CARD_07+ debit only on Visa or
+  # MasterCard; +CREDIT_CARD_08+ brand not accepted; +CREDIT_CARD_09+ brand not
+  # identified from the number; +CREDIT_CARD_10+ empty CVC; +CREDIT_CARD_11+
+  # expiration month outside 01..12; +CREDIT_CARD_12+ card expired;
+  # +CREDIT_CARD_13+ expiration not in MM/YY.
+  #
+  # Policy: +CREDIT_CARD_14+ the customer may not pay by card; +CREDIT_CARD_15+
+  # amount over the card limit; +CREDIT_CARD_17+ instalments over the charge's
+  # +max_credit_card_installments+ (the message gives the limit).
+  #
+  # **+CREDIT_CARD_16+ is a partial success**: the card was saved but paying or
+  # settling the charge failed. Do not register the card again; re-read the
+  # charge.
+  #
   # @example Register a card
   #   Conexa::CreditCard.create(
   #     customer_id: 127, number: '4111111111111111',
