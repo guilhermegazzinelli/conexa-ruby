@@ -20,49 +20,29 @@ RSpec.describe 'Pagination Edge Cases' do
     end
   end
 
-  describe 'Invalid page parameters' do
-    context 'page 0' do
-      it 'raises RequestError for page 0' do
-        expect { Conexa::Customer.all(page: 0, size: 10) }
-          .to raise_error(Conexa::RequestError, /page must be a positive integer/)
+  describe 'Removed page/size parameters' do
+    [{ page: 1 }, { size: 10 }, { page: 0, size: 10 }, { page: -1, size: 10 }, { 'page' => 2 }].each do |legacy|
+      it "raises ParamError for #{legacy.inspect}" do
+        expect { Conexa::Customer.all(**legacy.transform_keys(&:to_sym)) }
+          .to raise_error(Conexa::ParamError, %r{removido na conexa 0\.3\.0.*limit/offset})
       end
     end
 
-    context 'negative page' do
-      it 'raises RequestError for negative page' do
-        expect { Conexa::Customer.all(page: -1, size: 10) }
-          .to raise_error(Conexa::RequestError, /page must be a positive integer/)
-      end
+    it 'raises ParamError for the old positional page, size arguments' do
+      expect { Conexa::Customer.find_by({ status: 'active' }, 3, 5) }
+        .to raise_error(Conexa::ParamError, %r{limit/offset})
+      expect { Conexa::Customer.all(3, 5) }
+        .to raise_error(Conexa::ParamError, %r{limit/offset})
     end
 
-    context 'page -100' do
-      it 'raises RequestError for large negative page' do
-        expect { Conexa::Customer.all(page: -100, size: 10) }
-          .to raise_error(Conexa::RequestError, /page must be a positive integer/)
-      end
-    end
-  end
-
-  describe 'Invalid size parameters' do
-    context 'size 0' do
-      it 'raises RequestError for size 0' do
-        expect { Conexa::Customer.all(page: 1, size: 0) }
-          .to raise_error(Conexa::RequestError, /size must be a positive integer/)
-      end
+    it 'names the offending parameter' do
+      expect { Conexa::Customer.all(size: 5) }
+        .to raise_error(Conexa::ParamError) { |e| expect(e.parameter_name).to eq('size') }
     end
 
-    context 'negative size' do
-      it 'raises RequestError for negative size' do
-        expect { Conexa::Customer.all(page: 1, size: -1) }
-          .to raise_error(Conexa::RequestError, /size must be a positive integer/)
-      end
-    end
-
-    context 'size -50' do
-      it 'raises RequestError for large negative size' do
-        expect { Conexa::Customer.all(page: 1, size: -50) }
-          .to raise_error(Conexa::RequestError, /size must be a positive integer/)
-      end
+    it 'sends nothing to the API' do
+      expect { Conexa::Customer.all(page: 2, size: 5) }.to raise_error(Conexa::ParamError)
+      expect(a_request(:any, /customers/)).not_to have_been_made
     end
   end
 
@@ -285,7 +265,7 @@ RSpec.describe 'Pagination Edge Cases' do
           headers: { 'Content-Type' => 'application/json' }
         )
 
-      result = Conexa::Customer.find_by({ status: 'active' }, 3, 5)
+      result = Conexa::Customer.find_by({ status: 'active', limit: 5, offset: 10 })
 
       expect(result.pagination.page).to eq(3)
       expect(result.pagination.size).to eq(5)

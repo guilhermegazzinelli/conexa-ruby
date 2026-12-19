@@ -46,24 +46,9 @@ RSpec.describe Conexa::Model do
     end
   end
 
-  describe '.extract_page_size_or_params' do
-    # page/size are converted to limit/offset rather than passed through: the API
-    # validates `page` and then ignores it, so the legacy path used to return the
-    # first page forever while looking like it was advancing.
-    it 'converts positional page/size into limit/offset' do
-      result = model_class.extract_page_size_or_params(2, 50)
-      expect(result).to include(limit: 50, offset: 50)
-      expect(result).not_to have_key(:page)
-      expect(result).not_to have_key(:size)
-    end
-
-    it 'uses keyword args over positional when converting' do
-      result = model_class.extract_page_size_or_params(1, 10, page: 5, size: 100)
-      expect(result).to include(limit: 100, offset: 400)
-    end
-
+  describe '.extract_pagination_params' do
     it 'defaults to limit 100, offset 0 (new pagination)' do
-      result = model_class.extract_page_size_or_params
+      result = model_class.extract_pagination_params
       expect(result[:limit]).to eq(100)
       expect(result[:offset]).to eq(0)
       expect(result).not_to have_key(:page)
@@ -71,14 +56,14 @@ RSpec.describe Conexa::Model do
     end
 
     it 'preserves additional params' do
-      result = model_class.extract_page_size_or_params(status: 'active', companyId: [3])
+      result = model_class.extract_pagination_params(status: 'active', companyId: [3])
       expect(result[:status]).to eq('active')
       expect(result[:companyId]).to eq([3])
     end
 
     context 'with limit (new pagination)' do
-      it 'uses limit/offset and removes page/size' do
-        result = model_class.extract_page_size_or_params(limit: 50)
+      it 'uses limit/offset' do
+        result = model_class.extract_pagination_params(limit: 50)
         expect(result[:limit]).to eq(50)
         expect(result[:offset]).to eq(0)
         expect(result).not_to have_key(:page)
@@ -86,34 +71,34 @@ RSpec.describe Conexa::Model do
       end
 
       it 'respects custom offset' do
-        result = model_class.extract_page_size_or_params(limit: 50, offset: 100)
+        result = model_class.extract_pagination_params(limit: 50, offset: 100)
         expect(result[:limit]).to eq(50)
         expect(result[:offset]).to eq(100)
       end
 
       it 'preserves filters with limit' do
-        result = model_class.extract_page_size_or_params(limit: 20, status: 'active')
+        result = model_class.extract_pagination_params(limit: 20, status: 'active')
         expect(result[:limit]).to eq(20)
         expect(result[:status]).to eq('active')
       end
 
       it 'raises on non-positive limit' do
-        expect { model_class.extract_page_size_or_params(limit: 0) }
+        expect { model_class.extract_pagination_params(limit: 0) }
           .to raise_error(Conexa::RequestError, /limit must be a positive integer/)
       end
 
       it 'raises on negative limit' do
-        expect { model_class.extract_page_size_or_params(limit: -5) }
+        expect { model_class.extract_pagination_params(limit: -5) }
           .to raise_error(Conexa::RequestError, /limit must be a positive integer/)
       end
 
       it 'raises on non-integer limit' do
-        expect { model_class.extract_page_size_or_params(limit: 'abc') }
+        expect { model_class.extract_pagination_params(limit: 'abc') }
           .to raise_error(Conexa::RequestError, /limit must be a positive integer/)
       end
 
       it 'raises on negative offset' do
-        expect { model_class.extract_page_size_or_params(limit: 10, offset: -1) }
+        expect { model_class.extract_pagination_params(limit: 10, offset: -1) }
           .to raise_error(Conexa::RequestError, /offset must be a non-negative integer/)
       end
     end
