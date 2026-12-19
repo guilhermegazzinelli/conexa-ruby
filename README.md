@@ -200,9 +200,26 @@ contract = Conexa::Contract.create_with_products(
 # Retrieve contract
 contract = Conexa::Contract.find(456)
 
-# Cancel contract
-Conexa::Contract.cancel(456, cancel_date: '2024-12-31')
+# End a contract, or change its end date (PATCH /contract/:id/end)
+Conexa::Contract.set_end_date(456, date: '2024-12-31')
+
+# Request a digital signature (POST /contract/:id/signature/request)
+contract = Conexa::Contract.find(456)
+contract.request_signature(
+  contract_template_id: 1,
+  company_signers:  [{ delivery_method: 'email', delivery_value: 'partner@company.com', role: 'sign' }],
+  customer_signers: [{ delivery_method: 'whatsapp', delivery_value: '5511911223344',
+                       role: 'sign', name: 'Maria Silva' }]
+)
+# or Conexa::Contract.request_signature(456, ...)  (one extra GET to find the contract)
 ```
+
+`request_signature` answers `204` and returns the contract. It is not idempotent:
+calling it twice sends two requests. Optional params: `contract_number`,
+`require_photo`, `require_photo_with_selfie`, `require_in_person_signature`
+(D4Sign only) and `cancel_pending_request_after_days` (Conexa Sign only; `0`
+turns automatic cancellation off). Failures use `SIGNATURE_xx` codes, for
+example `SIGNATURE_01` when the company has no active signature integration.
 
 ### Sale (One-time)
 
@@ -231,8 +248,7 @@ sales = Conexa::Sale.all(
   status: 'notBilled',
   date_from: '2024-01-01',
   date_to: '2024-12-31',
-  page: 1,
-  size: 20
+  limit: 20
 )
 
 # Update sale
@@ -277,12 +293,60 @@ charges = Conexa::Charge.all(
   due_date_to: '2024-12-31'
 )
 
-# Cancel charge
-Conexa::Charge.cancel(789)
+# Settle a charge (PATCH /charge/:id/settle)
+Conexa::Charge.settle(789,
+  settlement_date: '2024-02-10',
+  receiving_method: { id: 1, installments_quantity: 1 },
+  account_id: 23
+)
 
-# Send charge by email
-Conexa::Charge.send_email(789)
+# Pix QR code (GET /charge/:id/pix)
+Conexa::Charge.pix(789)
 ```
+
+`Charge#cancel` and `Charge#send_email` were removed in 0.3.0: the API has no
+such endpoints. See [docs/MIGRATING-0.3.0.md](docs/MIGRATING-0.3.0.md).
+
+#### Billet (boleto)
+
+```ruby
+# Ask for a billet when creating the charge
+charge = Conexa::Charge.create(
+  sales_ids: [188510],
+  due_date: '2024-03-10',
+  generate_billet: true,
+  max_credit_card_installments: 3   # 1 to 12
+)
+
+charge.billet.status          # one of Conexa::Charge::BILLET_STATUSES
+charge.billet.url
+charge.billet.digitable_line
+```
+
+`BILLET_STATUSES`: `notGenerated`, `processing`, `issued`, `failed`, `paid`,
+`overdue`, `canceled`, `expired`, `protested`.
+
+#### Pay with credit card (experimental)
+
+```ruby
+charge = Conexa::Charge.find(789)
+charge.pay_with_credit_card(
+  number: '4111111111111111',
+  expiration_date: '12/30',   # MM/yy
+  cvc: '123',                 # String
+  name: 'JOAO SILVA',
+  brand: 'visa',
+  installments_quantity: 1    # 1 to 12
+)
+```
+
+`POST /charge/:id/payWithCreditCard` is marked "Em Desenvolvimento" in Conexa's
+documentation, so the gem treats it as **experimental**: the first call in a
+process prints an `EXPERIMENTAL` warning, and the behaviour may change. It moves
+money, answers `204` and returns the charge. Optional params: `save_card`,
+`default`, `enable_recurring`. Card data is removed from any error the call
+raises. Failures use `CREDIT_CARD_xx` codes; `CREDIT_CARD_16` means the payment
+succeeded but only the card save failed.
 
 ### Bill (Invoice)
 
@@ -293,10 +357,29 @@ bill = Conexa::Bill.find(101)
 # List bills
 bills = Conexa::Bill.all(
   customer_id: [127],
-  page: 1,
-  size: 50
+  limit: 50
 )
+
+# Update a bill (PATCH /bill/:id, only the changed attributes are sent)
+bill = Conexa::Bill.find(101)
+bill.description = 'Office rent, March'
+bill.save
+# The API refuses status, payment_date, paid_amount and payment_method_id here,
+# and a settled bill cannot change amount or account_id.
+
+# Settle a bill (PATCH /bill/:id/settle) — moves money, do not retry blindly
+result = bill.settle(
+  settlement_date: '2024-03-10',
+  payment_method: { id: 2, installments_quantity: 1 },
+  account_id: 23
+)
+result.remainder_bill_id   # => Integer, or nil when nothing was left over
+# or Conexa::Bill.settle(101, settlement_date: ..., ...)
 ```
+
+`Bill#settle` returns a `ConexaObject`, not the bill. Only unpaid, scheduled or
+received bills can be settled. Optional params: `paid_amount`, `is_partial`,
+`update_amount_on_excess`.
 
 ### Plan
 
@@ -353,6 +436,9 @@ subcategories = Conexa::BillSubcategory.all(limit: 50)
 ```ruby
 centers = Conexa::CostCenter.all(limit: 50)
 center = Conexa::CostCenter.find(11)
+
+# Create (name only). 422 COST_CENTER_01 when the name already exists
+center = Conexa::CostCenter.create(name: 'Marketing')
 ```
 
 ### Account
@@ -360,7 +446,19 @@ center = Conexa::CostCenter.find(11)
 ```ruby
 accounts = Conexa::Account.all(limit: 50)
 account = Conexa::Account.find(23)
+
+# Movements (GET /account/:id/movements) — a Conexa::Result, paginated like .all
+movements = account.movements(
+  movement_date_from: '2024-03-01',
+  movement_date_to: '2024-03-31',
+  direction: 'in'            # all | in | out
+)
+movements = movements.next_page if movements.has_next?
+# or Conexa::Account.movements(23, limit: 50)
 ```
+
+Other filters: `operation_date_from`, `operation_date_to`, `category` and
+`reconciled`. The default is `limit: 100, offset: 0`.
 
 ### Service Category
 
@@ -383,7 +481,86 @@ Conexa::RoomBooking.cancel(143063)
 
 # Checkin
 Conexa::RoomBooking.checkin(room_id: 5, customer_id: 127)
+
+# Simulate the price (POST /room/booking/simulate) — nothing is created
+quote = Conexa::RoomBooking.simulate(customer_id: 127, room_id: 5,
+                                     date: '2024-03-10', start_time: '14:00', final_time: '16:00')
+quote.value            # price to charge
+quote.original_value   # price before discounts
+quote.discounts        # [{ type: FIXED_ROOM | HOUR_PACKAGE | CONTRACT, description:, value: }]
 ```
+
+`simulate` writes nothing, but it is a `POST`, so [read-only mode](#read-only-mode)
+blocks it.
+
+### Extra Field
+
+Custom fields for customers, plans and contracts. Full CRUD; the primary key is `id`.
+
+```ruby
+field = Conexa::ExtraField.create(name: 'Badge number', type: 'customer', show_customer_service: true)
+# type: customer | plan | contract. show_customer_service is only valid for 'customer'
+
+Conexa::ExtraField.find(field.id)
+Conexa::ExtraField.all(type: 'customer', name: 'Badge', limit: 50)   # name is a partial match
+
+field.name = 'Badge'
+field.save                   # PATCH, only the changed attributes
+Conexa::ExtraField.destroy(field.id)
+```
+
+`DELETE` is permanent and removes every value stored in that field.
+
+### Potential Customer
+
+Create only (`POST /potentialCustomer`). The API has no read endpoint, so `find`,
+`all`, `where`, `save`, `destroy` and `fetch` raise `Conexa::RequestError`.
+
+```ruby
+lead = Conexa::PotentialCustomer.create(
+  company_id: 3,
+  partner_id: 12,
+  contact_names: 'Maria Silva',
+  name: 'Acme Ltda',
+  emails: ['maria@acme.com']
+)
+lead.id
+```
+
+Required: `company_id`, `partner_id`, `contact_names`. Optional: `name`,
+`field_of_activity_id`, `responsible_user_id`, `phones`, `emails`, `status_id`,
+`contact_method_id`, `interest_services_ids`, `website`, `notes`,
+`receive_informative_emails`.
+
+### Room, Customer Service and Correspondence
+
+Read-only. `create`, `save` and `destroy` raise `Conexa::RequestError` without
+sending anything.
+
+```ruby
+# Rooms (GET /room/:id, /rooms)
+Conexa::Room.all(is_active: true, capacity: 8, limit: 50)
+Conexa::Room.find(5)
+
+# Customer services — support requests (GET /customerService/:id, /customerServices)
+Conexa::CustomerService.all(customer_id: [127],
+                            created_at_from: '2024-03-01T00:00:00-03:00')
+
+# Correspondence (GET /correspondence/:id, /correspondences)
+Conexa::Correspondence.all(status: 'waitingPickup', receipt_date_from: '2024-03-01')
+```
+
+Filters that the API takes as arrays use the bracket key, comma-separated:
+`Conexa::Room.all("company_id[]" => "3,4")` sends `companyId[]=3,4`.
+
+- `Room`: `id[]`, `company_id[]`, `name`, `is_active`, `capacity`, `is_customer_bookable`.
+- `CustomerService`: `id[]`, `user_id[]`, `customer_id[]`, `company_id[]`,
+  `service_type`, `status_id`, `status`, `requester`, `created_at_from/to` (W3C
+  date-time).
+- `Correspondence`: `id[]`, `customer_id[]`, `company_id[]`, `status`
+  (`waitingPickup`, `delivered`, `deliveredByEmail`, `forwarded`), `sender`,
+  `tracking_code`, `shipping_method`, `receipt_date_from/to`,
+  `delivery_date_from/to` (`yyyy-MM-dd`).
 
 ### Credit Card
 
@@ -419,7 +596,7 @@ company.document  # => "12.345.678/0001-90"
 
 ## Pagination
 
-### New Pagination (recommended) — `limit`/`offset`/`hasNext`
+### `limit`/`offset`/`hasNext`
 
 ```ruby
 result = Conexa::Customer.all(limit: 50)
@@ -447,88 +624,8 @@ loop do
 end
 ```
 
-### Legacy Pagination (deprecated — will be removed 2026-08-01)
-
-```ruby
-# Still works but emits a deprecation warning
-result = Conexa::Customer.all(page: 1, size: 20)
-result.pagination.current_page    # => 1
-result.pagination.total_pages     # => 10
-```
-
-### Migration Guide: Legacy → New Pagination
-
-The legacy `page`/`size` pagination is deprecated and will be removed on **2026-08-01**. Follow these steps to migrate:
-
-#### 1. Replace `page`/`size` with `limit`/`offset`
-
-```ruby
-# BEFORE (legacy — deprecated)
-result = Conexa::Customer.all(page: 1, size: 50)
-result = Conexa::Customer.all(page: 2, size: 50)
-
-# AFTER (new)
-result = Conexa::Customer.all(limit: 50)               # offset defaults to 0
-result = Conexa::Customer.all(limit: 50, offset: 50)   # second page
-```
-
-**Conversion formula:** `offset = (page - 1) * size`
-
-#### 2. Update pagination metadata access
-
-```ruby
-# BEFORE (legacy)
-result.pagination  # => { "page" => 1, "size" => 50, "total" => 150 }
-total_pages = (result.pagination["total"].to_f / size).ceil
-
-# AFTER (new)
-result.pagination.limit      # => 50
-result.pagination.offset     # => 0
-result.pagination.has_next   # => true/false
-```
-
-#### 3. Update iteration loops
-
-```ruby
-# BEFORE (legacy)
-page = 1
-loop do
-  result = Conexa::Customer.all(page: page, size: 100)
-  break if result.empty?
-  result.data.each { |c| process(c) }
-  page += 1
-end
-
-# AFTER (new — using next_page)
-result = Conexa::Customer.all(limit: 100)
-loop do
-  result.data.each { |c| process(c) }
-  break unless result.has_next?
-  result = result.next_page
-end
-```
-
-#### 4. Remove positional arguments
-
-```ruby
-# BEFORE (legacy positional args)
-Conexa::Customer.all(2, 50)           # page 2, size 50
-Conexa::Customer.find_by({}, 1, 20)   # page 1, size 20
-
-# AFTER (new keyword args)
-Conexa::Customer.all(limit: 50, offset: 50)
-Conexa::Customer.find_by(limit: 20)
-```
-
-#### Quick reference
-
-| Legacy | New |
-|---|---|
-| `page: 1, size: 50` | `limit: 50` (offset defaults to 0) |
-| `page: N, size: S` | `limit: S, offset: (N-1)*S` |
-| `pagination["total"]` | `pagination.has_next` |
-| `pagination["page"]` | `pagination.offset` |
-| Positional `(page, size)` | Keyword `limit:`, `offset:` |
+The legacy `page`/`size` parameters were removed in 0.3.0 and now raise
+`Conexa::ParamError`. See [docs/MIGRATING-0.3.0.md](docs/MIGRATING-0.3.0.md).
 
 ## Error Handling
 
@@ -541,6 +638,9 @@ rescue Conexa::ValidationError => e
 rescue Conexa::NotFound => e
   # Resource not found (404)
   puts e.message
+rescue Conexa::RateLimitError => e
+  # Too many requests (429). Must come before ResponseError, its parent class
+  puts "retry in #{e.retry_after} seconds"
 rescue Conexa::ResponseError => e
   # API response error (4xx/5xx)
   puts e.message
@@ -558,18 +658,39 @@ end
 
 ## Rate Limiting
 
-The Conexa API has a limit of **100 requests per minute** (changing to **60 requests per minute** on 2026-04-27). Response headers include:
+The Conexa API allows **60 requests per minute** (it was 100 before 2026-04-27).
+Response headers include:
 
 - `X-Rate-Limit-Limit`: Maximum requests in 60s
 - `X-Rate-Limit-Remaining`: Remaining requests in 60s
 - `X-Rate-Limit-Reset`: Seconds until reset
 
+An HTTP 429 raises `Conexa::RateLimitError`, a subclass of `Conexa::ResponseError`,
+on any verb. It exposes `#limit`, `#remaining` and `#retry_after`, read from the
+three headers above (Integer, or `nil` when the header is missing).
+
+```ruby
+begin
+  Conexa::Charge.find(1)
+rescue Conexa::RateLimitError => e
+  sleep(e.retry_after || 60)
+  retry
+end
+```
+
+**The gem does not retry, sleep or throttle.** The `retry` above is yours to
+write. Rescue `RateLimitError` before `ResponseError`, otherwise the broader
+clause catches the 429 first. A 429 on a write means the write was not performed.
+List endpoints return full objects, so fetch the index and join locally instead
+of calling `find` once per row.
+
 ## Documentation
 
 - [Conexa Website](https://conexa.app/)
-- [API Documentation](https://conexa.app/api-docs)
+- [API Documentation](docs/api-v2-reference.md) - vendored extraction of the published API v2 docs (2026-12-19, 95 operations)
 - [Postman Collection](https://documenter.getpostman.com/view/25182821/2s93RZMpcB)
 - [Discord Community](https://discord.gg/zW28sJh7Nz) - Conexa for Developers
+- [Migrating to 0.3.0](docs/MIGRATING-0.3.0.md) - breaking changes and how to adapt (in Portuguese)
 - [REFERENCE.md](REFERENCE.md) - Complete API reference for LLMs/AI agents
 
 ## Development

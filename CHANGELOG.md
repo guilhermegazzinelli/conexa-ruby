@@ -7,6 +7,156 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Targets **0.3.0**. `lib/conexa/version.rb` still reads 0.2.1 and no release date
+is set; the version and date are filled in when 0.3.0 is cut. Migration steps
+for every breaking change below: [docs/MIGRATING-0.3.0.md](docs/MIGRATING-0.3.0.md).
+
+**Not validated against a live tenant.** Nothing in this release was run against
+a real Conexa account. It was written against `docs/api-v2-reference.md`, an
+extraction of Conexa's published documentation taken 2026-12-19, and tested with
+stubbed HTTP. That covers, specifically:
+
+- the four action paths that moved (see Breaking);
+- every new endpoint and method under Added;
+- the response-field readers under Changed (the field names come from the
+  documentation, which is known to under-document responses).
+
+The checks planned once a token is available are listed in
+`.okf/operations/validating-against-the-api.md`.
+
+### Breaking
+- **Legacy `page`/`size` pagination is removed** from `find_by`, `all`, `where`
+  and `find_by_hash`, including the positional `(page, size)` form. Passing
+  `page:` or `size:` (symbol or string keys) or extra positional arguments now
+  raises `Conexa::ParamError` before any request is sent, with the
+  `limit`/`offset` conversion in the message. 0.2.0 converted these arguments
+  with a warning and promised removal in 0.3.0. The API validates `page`
+  and then ignores it, so the old form only ever returned the first page.
+  Use `limit: size, offset: (page - 1) * size`.
+  `Model.extract_page_size_or_params` is now
+  `Model.extract_pagination_params(**params)` and understands only
+  `limit`/`offset`.
+- **`Charge#cancel`, `Charge.cancel`, `Charge#send_email` and
+  `Charge.send_email` are removed.** They called `POST /charge/cancel/:id` and
+  `POST /charge/sendEmail/:id`, which the API does not document and does not
+  have. They could only fail. Calling them now raises `NoMethodError`; there is
+  no replacement. `RoomBooking#cancel` is unchanged.
+- **Action endpoints moved to `/resource/:id/action`.** The 2026-12
+  documentation lists `PATCH /contract/:id/end`, `PATCH /recurringSale/:id/end`,
+  `PATCH /charge/:id/settle` and `GET /charge/:id/pix`; the gem used
+  `/contract/end/:id` and so on. `Contract#end_contract`,
+  `RecurringSale#end_recurring_sale`, `Charge#settle` and `Charge#pix` keep their
+  names and arguments, so **no code change is needed**. The gem does not fall
+  back to the old path: a tenant that still answers only the old path returns
+  `404` before anything is processed, and a retry against a 60 requests/minute
+  limit would double the traffic. **Not validated against a live tenant.**
+
+### Added
+Everything in this section follows `docs/api-v2-reference.md` and is not
+validated against a live tenant.
+
+- **`docs/api-v2-reference.md`**, a Markdown extraction of Conexa's published
+  collection (`2s93RZMpcB`, taken 2026-12-19, 95 operations; the previous
+  `docs/postman-collection.json` had 83). It replaces the JSON as the reference
+  the contract specs read, through `spec/support/api_reference.rb`. The JSON
+  stays in the repository as history and nothing reads it. It could not be
+  re-exported: the maintainer's sandbox cannot reach Postman, so the extraction
+  was supplied by the maintainer.
+- **`Conexa::ExtraField`**: full CRUD on `/extraField` and `/extraFields`
+  (`.create`, `.find`, `.all`, `#save`, `.destroy`). The primary key is `id`.
+  `showCustomerService` is only valid for type `customer`. `DELETE` is
+  permanent and removes every stored value.
+- **`Conexa::PotentialCustomer`**: `POST /potentialCustomer`. Create only, since
+  the API has no read endpoint; `find`, `all`, `where`, `destroy`, `save` and
+  `fetch` raise `RequestError`. Required: `company_id`, `partner_id`,
+  `contact_names`.
+- **`Conexa::Room`, `Conexa::CustomerService`, `Conexa::Correspondence`**:
+  read-only (`/room/:id` and `/rooms`, `/customerService/:id` and
+  `/customerServices`, `/correspondence/:id` and `/correspondences`). `create`,
+  `save` and `destroy` raise `RequestError` before any request. Array filters
+  take the bracket key: `Room.all("company_id[]" => "3,4")` sends
+  `companyId[]=3,4`.
+- **`Contract#request_signature(params)`** and `Contract.request_signature(id,
+  params)`: `POST /contract/:id/signature/request`, answers `204` and returns
+  the contract. Not idempotent. The class form does a `find` first (one extra
+  GET). Error codes `SIGNATURE_01` to `SIGNATURE_14` are listed in the YARD docs.
+- **`Bill#save`** now sends `PATCH /bill/:id` with the changed attributes (it
+  used to raise). The API refuses `status`, `payment_date`, `paid_amount` and
+  `payment_method_id` in this call, and a settled bill cannot change `amount` or
+  `account_id`.
+- **`Bill#settle(params)`** and `Bill.settle(id, params)`:
+  `PATCH /bill/:id/settle`. Moves money; do not retry blindly. Returns a
+  `ConexaObject` carrying `remainder_bill_id` (Integer or nil), not the bill.
+  Only unpaid, scheduled or received bills can be settled.
+- **`CostCenter.create(name:)`**: `POST /costCenter`, then a re-fetch.
+  `COST_CENTER_01` on a duplicate name.
+- **`Account#movements(params)`** and `Account.movements(id, params)`:
+  `GET /account/:id/movements`, returns a `Conexa::Result` like `.all` (default
+  `limit: 100, offset: 0`); `next_page` stays on the movements endpoint. Filters:
+  `movement_date_from/to`, `operation_date_from/to`, `direction`
+  (`all|in|out`), `category`, `reconciled`.
+- **`RoomBooking.simulate(params)`**: `POST /room/booking/simulate`, returns
+  `value`, `original_value` and `discounts[]`. It writes nothing, but it is a
+  `POST`, so read-only mode blocks it (the guard fails closed).
+- **`Charge#pay_with_credit_card(params)`** and
+  `Charge.pay_with_credit_card(id, params)`: `POST /charge/:id/payWithCreditCard`.
+  **Experimental**: the documentation marks the endpoint "Em Desenvolvimento".
+  The first call in a process prints an `EXPERIMENTAL` warning. It moves money.
+  Card data is scrubbed from any error the call raises (see Fixed).
+- **Charge billet**: `charge.billet` with `status`, `url` and `digitable_line`,
+  `Charge::BILLET_STATUSES`, and the create parameters `generate_billet` and
+  `max_credit_card_installments` (1 to 12).
+- **`Conexa::RateLimitError`** (a subclass of `ResponseError`) for HTTP 429 on any
+  verb, with `#limit`, `#remaining` and `#retry_after` read from the
+  `X-Rate-Limit-*` headers (Integer or nil). The gem does not retry or sleep. A
+  429 on a write means the write was not performed. Rescue it before
+  `ResponseError`, which it inherits from, or the broader clause catches it
+  first. A possible opt-in retry is left for a later release.
+- `Conexa::Deprecation.warn_once` accepts `label:` (default
+  `"DEPRECATION WARNING"`).
+- Documented in the resource YARD: `Product#is_default_product`, Customer
+  `origin` and the `cell_number` filter (also on Person), Account `balance`,
+  BillCategory `subcategories`, RoomBooking `visitors` and `place`,
+  ServiceCategory `municipal_benefit`, and the error codes `CHARGE_00` and
+  `CHARGE_03`-`17`, `BILL_02`-`08`, `CREDIT_CARD_07`-`17` (16 is a partial
+  success: the card was saved), `COST_CENTER_01`, `SIGNATURE_11`-`14`.
+
+### Changed
+Readers for fields the 2026-12 documentation renamed. Each checks whether the
+key is present, so a `false` value is still an answer. The old readers keep
+working and warn once per process; removal is planned for **0.4.0**. There are
+no camelCase aliases for these (`sale.productId` is nil on a 2026-12
+`GET /sale`; use `sale.product_id`).
+- `Product#service_category_id` (API: `serviceCategoryId`, falling back to
+  `categoryId`). `Product#category_id` is a deprecated alias.
+- `Person#is_company_partner` (API: `isCompanyPartner`, falling back to the old
+  misspelling `isCompanyPertner`). `Person#is_company_pertner` is deprecated.
+- `ServiceCategory#municipal_benefit_code` is deprecated: it returns the legacy
+  `municipalBenefitCode` if sent, else `municipal_benefit.code`. The new object is
+  `municipal_benefit { code, type (none|fixed|percent), value }`.
+- `Sale#product_id` returns the flat `productId` if present, else `product.id`:
+  `GET /sale` now returns a `product` object while `PATCH` still returns
+  `productId`.
+- `RoomBooking#room_id` returns the flat `roomId`, else `place.id`.
+- `Customer.create` rewrites a two-letter `address.country` to
+  `address.country_code` (upcased) and warns once; removal in 0.4.0. Names such
+  as "United States" are left alone, an explicit `country_code` wins, `PATCH` is
+  never rewritten (it still documents `address.country`), and the caller's hash
+  is not mutated.
+
+### Fixed
+- **Card data no longer leaks through errors.** When
+  `Charge#pay_with_credit_card` fails, the number, expiration date, CVC and
+  holder name are removed from the exception's `request_params` and from the
+  RestClient request kept in `e.error`, so logging or reporting the exception
+  does not write a card number to a log.
+- `Util.camelize` had a double space that was the repository's only rubocop
+  offense.
+- YARD corrections found while auditing against the reference: `Charge#paid_at`
+  never existed (the API sends `paymentDate`; use `payment_date`),
+  `Product#is_active` is `active` in the API, and `CostCenter` `is_active` is a
+  filter, not a response field.
+
 ## [0.2.1] - 2026-08-13
 
 Found validating 0.2.1 against a live tenant before publishing, and by reviewing
