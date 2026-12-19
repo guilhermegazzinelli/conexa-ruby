@@ -98,10 +98,18 @@ RSpec.describe "Bill Integration" do
     end
   end
 
-  describe "read-only constraints" do
-    it "cannot save a bill" do
+  describe "editing" do
+    it "saves a bill with PATCH /bill/:id" do
+      stub = stub_request(:patch, %r{bill/321})
+             .with(body: { amount: 450 }.to_json)
+             .to_return(status: 200, body: '{"billId":321,"amount":450}')
       bill = Conexa::Bill.new("billId" => 321, "amount" => 500)
-      expect { bill.save }.to raise_error(NoMethodError)
+      bill.amount = 450
+
+      bill.save
+
+      expect(stub).to have_been_requested
+      expect(bill.amount).to eq(450)
     end
   end
 end

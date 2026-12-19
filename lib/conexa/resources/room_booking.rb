@@ -69,6 +69,26 @@ module Conexa
         find(id).checkout
       end
 
+      # Price a booking without creating it (+POST /room/booking/simulate+).
+      #
+      # Nothing is written, but it is a POST, so the central read-only guard
+      # refuses it: under +Conexa.read_only+ this raises {Conexa::ReadOnlyError}
+      # before any request. The guard fails closed on verb, and is deliberately
+      # not loosened for this endpoint.
+      #
+      # @param params [Hash]
+      # @option params [Integer] :customer_id required
+      # @option params [Integer] :room_id required
+      # @option params [String] :date required, yyyy-MM-dd
+      # @option params [String] :start_time required, HH:mm
+      # @option params [String] :final_time required, HH:mm, after +start_time+
+      # @return [ConexaObject] +value+ (after discounts), +original_value+ and
+      #   +discounts+ (array of +type+ FIXED_ROOM, HOUR_PACKAGE or CONTRACT, with
+      #   +description+ and +value+; empty when none apply)
+      def simulate(params = {})
+        Conexa::Request.post(show_url("simulate"), params: params).call("room_booking")
+      end
+
       # Perform a checkin
       # @param params [Hash] checkin parameters
       # @return [ConexaObject]
