@@ -205,13 +205,39 @@ module Conexa
 
     private
 
+    FILTERED = "[FILTERED]"
+
     # The card number and CVC travel in the payload; keep them out of anything a
     # caller might log from the exception.
     def post_card_payment(params)
       Conexa::Request.post(self.class.show_url(primary_key, "payWithCreditCard"), params: params).call(class_name)
     rescue ResponseError => e
-      e.request_params[:payload] = "[FILTERED]" if e.request_params.is_a?(Hash) && e.request_params.key?(:payload)
+      filter_card_data(e)
       raise
+    end
+
+    # Two copies of the payload ride on the exception: the gem's own
+    # +request_params+, and the RestClient request that +e.error.response+ keeps
+    # (+args[:payload]+ and the encoded +payload+). Scrub both, leaving +e.error+
+    # itself in place so callers can still read +http_code+ and headers.
+    def filter_card_data(error)
+      filter_payload_key(error.request_params)
+
+      request = restclient_request(error.error)
+      return unless request
+
+      filter_payload_key(request.args)
+      request.instance_variable_set(:@payload, nil) if request.instance_variable_defined?(:@payload)
+    end
+
+    def filter_payload_key(hash)
+      hash[:payload] = FILTERED if hash.is_a?(Hash) && hash.key?(:payload)
+    end
+
+    # @return [RestClient::Request, nil]
+    def restclient_request(exception)
+      response = exception.response if exception.respond_to?(:response)
+      response.request if response.respond_to?(:request)
     end
 
     class << self
