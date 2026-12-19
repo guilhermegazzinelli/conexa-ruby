@@ -22,8 +22,15 @@ module Conexa
   #
   # @!attribute [r] booking_id
   #   @return [Integer] Booking ID (also accessible as #id)
+  # @!attribute [r] place
+  #   @return [ConexaObject] The room: +id+ and +name+. The response has no flat
+  #     +roomId+; see {#room_id}.
   # @!attribute [r] room_id
-  #   @return [Integer] Room ID
+  #   @return [Integer, nil] Derived from +place.id+ (the field sent when
+  #     *creating* a booking is +room_id+, the response carries +place+)
+  # @!attribute [r] visitors
+  #   @return [Array<ConexaObject>] Guests of the booking, each with +name+ and
+  #     +email+ (2026-12)
   # @!attribute [r] customer_id
   #   @return [Integer] Customer ID
   # @!attribute [r] status
@@ -31,6 +38,14 @@ module Conexa
   #
   class RoomBooking < Model
     primary_key_attribute :booking_id
+
+    # @return [Integer, nil] the flat +room_id+ when present, else +place.id+
+    def room_id
+      return @attributes['room_id'] if @attributes.key?('room_id')
+
+      place = @attributes['place']
+      place.respond_to?(:id) ? place.id : nil
+    end
 
     # Cancel this booking
     # @return [self]
