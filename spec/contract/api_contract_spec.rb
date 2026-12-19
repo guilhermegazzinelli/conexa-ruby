@@ -24,10 +24,8 @@ RSpec.describe "API v2 contract" do
   UNDOCUMENTED = [
     # Verified absent from the API, not just from the collection. Kept here so the
     # spec passes, but CreditCard reads are dead surface — see the catalogue.
-    ["GET",  "/creditCard"],
-    ["GET",  "/creditCard/:id"],
-    ["POST", "/charge/cancel/:id"],
-    ["POST", "/charge/sendEmail/:id"]
+    ["GET", "/creditCard"],
+    ["GET", "/creditCard/:id"]
   ].freeze
 
   # Models the API only lets you create: the collection documents a POST and no
@@ -49,19 +47,17 @@ RSpec.describe "API v2 contract" do
     { file: "potential_customer.rb", method: "PotentialCustomer#create",         verb: "POST",  path: "/potentialCustomer" },
     { file: "charge.rb",             method: "Charge#settle",                    verb: "PATCH", path: "/charge/:id/settle" },
     { file: "charge.rb",             method: "Charge#pix",                       verb: "GET",   path: "/charge/:id/pix" },
-    { file: "charge.rb",             method: "Charge#cancel",                    verb: "POST",  path: "/charge/cancel/:id" },
-    { file: "charge.rb",             method: "Charge#send_email",                verb: "POST",  path: "/charge/sendEmail/:id" },
     { file: "contract.rb",           method: "Contract#end_contract",            verb: "PATCH", path: "/contract/:id/end" },
     { file: "recurring_sale.rb",     method: "RecurringSale#end_recurring_sale", verb: "PATCH", path: "/recurringSale/:id/end" },
     { file: "room_booking.rb",       method: "RoomBooking#cancel",               verb: "PATCH", path: "/room/booking/:id/cancel" },
     { file: "room_booking.rb",       method: "RoomBooking#checkout",             verb: "POST",  path: "/room/booking/:id/checkout" },
     { file: "room_booking.rb",       method: "RoomBooking.checkin",              verb: "POST",  path: "/checkin" },
     { file: "room_booking.rb",       method: "RoomBooking.standalone_checkout",  verb: "POST",  path: "/checkout" },
-    { file: "contract.rb",           method: "Contract#request_signature",        verb: "POST",  path: "/contract/:id/signature/request" },
-    { file: "bill.rb",               method: "Bill#settle",                       verb: "PATCH", path: "/bill/:id/settle" },
-    { file: "account.rb",            method: "Account.movements",                 verb: "GET",   path: "/account/:id/movements" },
-    { file: "room_booking.rb",       method: "RoomBooking.simulate",              verb: "POST",  path: "/room/booking/simulate" },
-    { file: "charge.rb",             method: "Charge#pay_with_credit_card",       verb: "POST",  path: "/charge/:id/payWithCreditCard" }
+    { file: "contract.rb",           method: "Contract#request_signature",       verb: "POST",  path: "/contract/:id/signature/request" },
+    { file: "bill.rb",               method: "Bill#settle",                      verb: "PATCH", path: "/bill/:id/settle" },
+    { file: "account.rb",            method: "Account.movements",                verb: "GET",   path: "/account/:id/movements" },
+    { file: "room_booking.rb",       method: "RoomBooking.simulate",             verb: "POST",  path: "/room/booking/simulate" },
+    { file: "charge.rb",             method: "Charge#pay_with_credit_card",      verb: "POST",  path: "/charge/:id/payWithCreditCard" }
   ].freeze
 
   def self.model_classes

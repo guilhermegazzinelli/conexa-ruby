@@ -20,9 +20,9 @@ RSpec.describe 'New Pagination (limit/offset/hasNext)' do
     end
   end
 
-  describe 'extract_page_size_or_params with limit' do
+  describe 'extract_pagination_params with limit' do
     it 'uses limit/offset when limit is present' do
-      result = Conexa::Customer.send(:extract_page_size_or_params, limit: 50)
+      result = Conexa::Customer.send(:extract_pagination_params, limit: 50)
       expect(result[:limit]).to eq(50)
       expect(result[:offset]).to eq(0)
       expect(result).not_to have_key(:page)
@@ -30,35 +30,23 @@ RSpec.describe 'New Pagination (limit/offset/hasNext)' do
     end
 
     it 'uses limit/offset with custom offset' do
-      result = Conexa::Customer.send(:extract_page_size_or_params, limit: 50, offset: 100)
+      result = Conexa::Customer.send(:extract_pagination_params, limit: 50, offset: 100)
       expect(result[:limit]).to eq(50)
       expect(result[:offset]).to eq(100)
     end
 
     it 'preserves filter params with limit' do
-      result = Conexa::Customer.send(:extract_page_size_or_params, limit: 20, status: 'active', company_id: [3])
+      result = Conexa::Customer.send(:extract_pagination_params, limit: 20, status: 'active', company_id: [3])
       expect(result[:limit]).to eq(20)
       expect(result[:offset]).to eq(0)
       expect(result[:status]).to eq('active')
       expect(result[:company_id]).to eq([3])
     end
-
-    it 'strips page/size when limit is used' do
-      result = Conexa::Customer.send(:extract_page_size_or_params, limit: 20, page: 5, size: 100)
-      expect(result[:limit]).to eq(20)
-      expect(result).not_to have_key(:page)
-      expect(result).not_to have_key(:size)
-    end
   end
 
-  describe 'deprecation warning for legacy pagination' do
-    it 'warns when using page/size' do
-      expect { Conexa::Customer.send(:extract_page_size_or_params, page: 1, size: 50) }
-        .to output(/DEPRECATION WARNING/).to_stderr
-    end
-
+  describe 'legacy pagination' do
     it 'does not warn when using limit' do
-      expect { Conexa::Customer.send(:extract_page_size_or_params, limit: 50) }
+      expect { Conexa::Customer.send(:extract_pagination_params, limit: 50) }
         .not_to output.to_stderr
     end
   end
@@ -140,15 +128,15 @@ RSpec.describe 'New Pagination (limit/offset/hasNext)' do
 
   describe 'default pagination (no params)' do
     it 'defaults to limit/offset instead of page/size' do
-      result = Conexa::Customer.send(:extract_page_size_or_params)
+      result = Conexa::Customer.send(:extract_pagination_params)
       expect(result[:limit]).to eq(100)
       expect(result[:offset]).to eq(0)
       expect(result).not_to have_key(:page)
       expect(result).not_to have_key(:size)
     end
 
-    it 'does not emit deprecation warning' do
-      expect { Conexa::Customer.send(:extract_page_size_or_params) }
+    it 'does not emit a warning' do
+      expect { Conexa::Customer.send(:extract_pagination_params) }
         .not_to output.to_stderr
     end
   end

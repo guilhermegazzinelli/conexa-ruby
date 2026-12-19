@@ -137,10 +137,9 @@ module Conexa
       end
       alias :find :find_by_id
 
-      def find_by(params = Hash.new, page = nil, size = nil)
-        # extract_page_size_or_params always returns limit/offset now, and
-        # validates them, so there is no page/size left here to guard.
-        params = extract_page_size_or_params(page, size, **params)
+      def find_by(params = Hash.new, *legacy_args)
+        reject_legacy_pagination!(params, legacy_args)
+        params = extract_pagination_params(**params)
 
         result = Conexa::Request.get(url, params: params).call(
           underscored_class_name,
@@ -157,6 +156,8 @@ module Conexa
       alias :find_by_hash :find_by
 
       def all(*args, **params)
+        # A leading Hash is still accepted as the filters, as it always was.
+        params = args.shift.merge(params) if args.first.is_a?(Hash)
         find_by(params, *args)
       end
       alias :where :all
@@ -184,63 +185,38 @@ module Conexa
         self.name.split('::').last.gsub(/[a-z0-9][A-Z]/){|s| "#{s[0]}_#{s[1]}"}.downcase
       end
 
-      def extract_page_size_or_params(*args, **params)
-        if args[0].is_a?(Hash)
-          params = args[0].merge(params)
-          page_val = nil
-        else
-          page_val = args[0]
-        end
-        size_val = args[1]
+      LEGACY_PAGINATION_MESSAGE =
+        "page/size foi removido na conexa 0.3.0. A API v2 valida `page` e depois o " \
+        "ignora, devolvendo sempre a primeira página. Use limit/offset: " \
+        "`limit: size, offset: (page - 1) * size`."
 
-        # Explicit new pagination (limit/offset)
+      # page/size (as keywords or as the old positional `page, size` arguments)
+      # were removed in 0.3.0. Sending them would silently re-yield the first
+      # batch, so fail loudly and point at limit/offset instead.
+      def reject_legacy_pagination!(params, positional = [])
+        legacy = params.keys.select { |key| %w[page size].include?(key.to_s) }
+        legacy << :page if legacy.empty? && positional.any?
+        return if legacy.empty?
+
+        raise ParamError.new(LEGACY_PAGINATION_MESSAGE, legacy.first.to_s, "removed")
+      end
+
+      def extract_pagination_params(**params)
         if params.key?(:limit)
           unless params[:limit].is_a?(Integer) && params[:limit].positive?
             raise RequestError, "limit must be a positive integer"
           end
 
-          params[:offset] ||= size_val if size_val.is_a?(Integer)
           params[:offset] ||= 0
 
           unless params[:offset].is_a?(Integer) && params[:offset] >= 0
             raise RequestError, "offset must be a non-negative integer"
           end
 
-          params.delete(:page)
-          params.delete(:size)
           return params
         end
 
-        # Legacy pagination (page/size) — deprecated, and broken upstream.
-        #
-        # The API validates `page` and then ignores it, always returning the
-        # first page with offset 0 and hasNext true, so a loop over `page` never
-        # terminates and silently re-yields the same batch. Converting to
-        # limit/offset fixes existing callers instead of leaving them with
-        # plausible wrong answers.
-        if params.key?(:page) || params.key?(:size) || page_val.is_a?(Integer)
-          page = params.delete(:page) || page_val || 1
-          size = params.delete(:size) || size_val || 100
-
-          unless page.is_a?(Integer) && page.positive?
-            raise RequestError, "page must be a positive integer"
-          end
-          unless size.is_a?(Integer) && size.positive?
-            raise RequestError, "size must be a positive integer"
-          end
-
-          deprecate(:page_size,
-                    "page/size foi substituído por limit/offset e será removido em " \
-                    "conexa 0.3.0. A API v2 valida `page` e depois o ignora, devolvendo " \
-                    "sempre a primeira página; os valores são convertidos para " \
-                    "limit=size, offset=(page-1)*size.")
-
-          params[:limit]  = size
-          params[:offset] = (page - 1) * size
-          return params
-        end
-
-        # Default: new pagination
+        # Default: first 100 records
         params[:limit] = 100
         params[:offset] = 0
         params

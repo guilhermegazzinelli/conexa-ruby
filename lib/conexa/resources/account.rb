@@ -65,7 +65,7 @@ module Conexa
         id = id.to_s.strip if id.is_a?(String)
         raise RequestError, 'Invalid ID' unless id.present?
 
-        params = extract_page_size_or_params(**params)
+        params = extract_pagination_params(**params)
 
         result = Conexa::Request.get(show_url(id, "movements"), params: params).call(
           "account_movement",
