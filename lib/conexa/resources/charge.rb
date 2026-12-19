@@ -114,20 +114,6 @@ module Conexa
       Conexa::Request.get(self.class.show_url(primary_key, "pix")).call("pix")
     end
 
-    # Cancel this charge
-    # @return [self]
-    def cancel
-      Conexa::Request.post(self.class.show_url("cancel", primary_key)).call(class_name)
-      self
-    end
-
-    # Send charge notification by email
-    # @return [self]
-    def send_email
-      Conexa::Request.post(self.class.show_url("sendEmail", primary_key)).call(class_name)
-      self
-    end
-
     class << self
       # Settle a charge by ID
       # @param id [Integer, String] charge ID
@@ -135,20 +121,6 @@ module Conexa
       # @return [Charge]
       def settle(id, params = {})
         find(id).settle(params)
-      end
-
-      # Cancel a charge by ID
-      # @param id [Integer, String] charge ID
-      # @return [Charge]
-      def cancel(id)
-        find(id).cancel
-      end
-
-      # Send email for a charge by ID
-      # @param id [Integer, String] charge ID
-      # @return [Charge]
-      def send_email(id)
-        find(id).send_email
       end
 
       # Get PIX for a charge by ID

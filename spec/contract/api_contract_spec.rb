@@ -24,10 +24,8 @@ RSpec.describe "API v2 contract" do
   UNDOCUMENTED = [
     # Verified absent from the API, not just from the collection. Kept here so the
     # spec passes, but CreditCard reads are dead surface — see the catalogue.
-    ["GET",  "/creditCard"],
-    ["GET",  "/creditCard/:id"],
-    ["POST", "/charge/cancel/:id"],
-    ["POST", "/charge/sendEmail/:id"]
+    ["GET", "/creditCard"],
+    ["GET", "/creditCard/:id"]
   ].freeze
 
   # Every endpoint a resource reaches with a hand-picked verb and path, i.e.
@@ -39,8 +37,6 @@ RSpec.describe "API v2 contract" do
     { file: "credit_card.rb",    method: "CreditCard#create",                verb: "POST",   path: "/creditCard" },
     { file: "charge.rb",         method: "Charge#settle",                    verb: "PATCH",  path: "/charge/:id/settle" },
     { file: "charge.rb",         method: "Charge#pix",                       verb: "GET",    path: "/charge/:id/pix" },
-    { file: "charge.rb",         method: "Charge#cancel",                    verb: "POST",   path: "/charge/cancel/:id" },
-    { file: "charge.rb",         method: "Charge#send_email",                verb: "POST",   path: "/charge/sendEmail/:id" },
     { file: "contract.rb",       method: "Contract#end_contract",            verb: "PATCH",  path: "/contract/:id/end" },
     { file: "recurring_sale.rb", method: "RecurringSale#end_recurring_sale", verb: "PATCH",  path: "/recurringSale/:id/end" },
     { file: "room_booking.rb",   method: "RoomBooking#cancel",               verb: "PATCH",  path: "/room/booking/:id/cancel" },
