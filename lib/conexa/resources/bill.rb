@@ -16,6 +16,16 @@ module Conexa
   #                                      paid_amount: 49.99, is_partial: true)
   #   result.remainder_bill_id # => id of the open bill for the rest, or nil
   #
+  # == Error codes worth branching on (2026-12)
+  #
+  # * +BILL_02+ cost-center percentages must sum to 100
+  # * +BILL_03+ the payment could not be registered
+  # * +BILL_04+ only an open bill can be settled
+  # * +BILL_05+ installments exceed the payment method's maximum
+  # * +BILL_06+ the installments' sum differs from the bill amount
+  # * +BILL_07+ the cost centers could not be assigned
+  # * +BILL_08+ amount or account of an already paid bill cannot change
+  #
   # @!attribute [r] bill_id
   #   @return [Integer] Bill ID (also accessible as #id)
   class Bill < Model

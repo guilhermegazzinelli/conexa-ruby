@@ -16,6 +16,8 @@ module Conexa
   #   @return [String] Account name
   # @!attribute [r] is_active
   #   @return [Boolean] Whether the account is active
+  # @!attribute [r] balance
+  #   @return [Float, nil] Current balance (2026-12)
   #
   class Account < Model
     primary_key_attribute :account_id

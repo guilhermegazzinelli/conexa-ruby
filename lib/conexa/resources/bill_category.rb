@@ -16,6 +16,8 @@ module Conexa
   #   @return [String] Category name
   # @!attribute [r] is_active
   #   @return [Boolean] Whether the category is active
+  # @!attribute [r] subcategories
+  #   @return [Array<BillSubcategory>] Subcategories embedded in the response (2026-12)
   #
   class BillCategory < Model
     primary_key_attribute :bill_category_id

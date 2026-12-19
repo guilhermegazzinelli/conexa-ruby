@@ -20,12 +20,17 @@ module Conexa
   #   @return [Integer] Customer ID
   # @!attribute [r] requester_id
   #   @return [Integer, nil] Requester ID
+  # @!attribute [r] product
+  #   @return [Product] The product, an object with +id+, +name+, +description+
+  #     and +company_id+. Replaced the flat +productId+ in the 2026-12
+  #     documentation of +GET /sale/:id+ and +GET /sales+.
   # @!attribute [r] product_id
-  #   @return [Integer] Product ID
+  #   @return [Integer, nil] Derived from +product.id+ when the API sends no
+  #     +productId+; see {#product_id}. +PATCH /sale/:id+ still answers +productId+.
   # @!attribute [r] seller_id
   #   @return [Integer, nil] Seller (user) ID
   # @!attribute [r] status
-  #   @return [String] Status: paid, billed, cancelled, notBilled, 
+  #   @return [String] Status: paid, billed, cancelled, notBilled,
   #     deductedFromQuota, billedCancelled, billedNegociated, partiallyPaid
   # @!attribute [r] quantity
   #   @return [Integer] Quantity
@@ -46,6 +51,17 @@ module Conexa
   #
   class Sale < Model
     primary_key_attribute :sale_id
+
+    # The product ID, whichever shape the API used: a flat +productId+ (older
+    # responses, still the answer of +PATCH /sale/:id+) or the +product+ object
+    # of 2026-12 (+GET /sale/:id+, +GET /sales+).
+    # @return [Integer, nil]
+    def product_id
+      return @attributes['product_id'] if @attributes.key?('product_id')
+
+      product = @attributes['product']
+      product.respond_to?(:id) ? product.id : nil
+    end
 
     # Check if sale is billed
     # @return [Boolean]
