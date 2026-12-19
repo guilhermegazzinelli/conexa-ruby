@@ -47,8 +47,8 @@ module Conexa
         string.to_s.strip.gsub(/[\s\-]+/, '_').to_sym
       end
 
-      # Both "end" endpoints — PATCH /contract/end/:id and
-      # PATCH /recurringSale/end/:id — document the closing date as `date`. The
+      # Both "end" endpoints — PATCH /contract/:id/end and
+      # PATCH /recurringSale/:id/end — document the closing date as `date`. The
       # gem used to send `end_date`, which camelizes to `endDate` and is rejected:
       # "endDate field does not exist or is not available in the company".
       #
@@ -109,7 +109,7 @@ module Conexa
       end
 
       def camelize_str(str)
-        str.to_s.gsub(/_([a-z0-9])/) {  Regexp.last_match[1].upcase }
+        str.to_s.gsub(/_([a-z0-9])/) { Regexp.last_match[1].upcase }
       end
 
       def camel_case_lower str
