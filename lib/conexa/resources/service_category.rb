@@ -38,7 +38,7 @@ module Conexa
                            "`ServiceCategory#municipal_benefit_code` foi descontinuado na " \
                            "documentação da API v2 de 2026-12 em favor de `municipal_benefit` " \
                            "(code, type, value). Use `municipal_benefit&.code`. O método será " \
-                           "removido em conexa 0.3.0.")
+                           "removido em conexa 0.4.0.")
       legacy = @attributes['municipal_benefit_code']
       return legacy unless legacy.nil?
 

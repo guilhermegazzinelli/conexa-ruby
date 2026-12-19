@@ -159,7 +159,7 @@ module Conexa
                            "`address.country` foi substituído por `address.country_code` (código " \
                            "ISO, ex.: \"US\") em POST /customer na documentação da API v2 de " \
                            "2026-12. O valor foi convertido; atualize o código chamador. A " \
-                           "conversão será removida em conexa 0.3.0.")
+                           "conversão será removida em conexa 0.4.0.")
     end
   end
 end
