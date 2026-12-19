@@ -30,23 +30,33 @@ RSpec.describe "API v2 contract" do
     ["POST", "/charge/sendEmail/:id"]
   ].freeze
 
+  # Models the API only lets you create: the collection documents a POST and no
+  # read or list endpoint, so the two "documented path" checks below do not
+  # apply. Their POST is covered by the ACTIONS table instead. Add a model here
+  # only when the documentation really has no GET for it, and say so.
+  CREATE_ONLY = [
+    Conexa::PotentialCustomer # POST /potentialCustomer
+  ].freeze
+
   # Every endpoint a resource reaches with a hand-picked verb and path, i.e.
   # everything Model's CRUD does not derive. This table is the thing that has to
   # stay honest; the last example in this file proves nothing was added without
   # being listed here.
   ACTIONS = [
     # Overrides Model#create to skip the re-fetch: there is no read endpoint.
-    { file: "credit_card.rb",    method: "CreditCard#create",                verb: "POST",   path: "/creditCard" },
-    { file: "charge.rb",         method: "Charge#settle",                    verb: "PATCH",  path: "/charge/:id/settle" },
-    { file: "charge.rb",         method: "Charge#pix",                       verb: "GET",    path: "/charge/:id/pix" },
-    { file: "charge.rb",         method: "Charge#cancel",                    verb: "POST",   path: "/charge/cancel/:id" },
-    { file: "charge.rb",         method: "Charge#send_email",                verb: "POST",   path: "/charge/sendEmail/:id" },
-    { file: "contract.rb",       method: "Contract#end_contract",            verb: "PATCH",  path: "/contract/:id/end" },
-    { file: "recurring_sale.rb", method: "RecurringSale#end_recurring_sale", verb: "PATCH",  path: "/recurringSale/:id/end" },
-    { file: "room_booking.rb",   method: "RoomBooking#cancel",               verb: "PATCH",  path: "/room/booking/:id/cancel" },
-    { file: "room_booking.rb",   method: "RoomBooking#checkout",             verb: "POST",   path: "/room/booking/:id/checkout" },
-    { file: "room_booking.rb",   method: "RoomBooking.checkin",              verb: "POST",   path: "/checkin" },
-    { file: "room_booking.rb",   method: "RoomBooking.standalone_checkout",  verb: "POST",   path: "/checkout" }
+    { file: "credit_card.rb",        method: "CreditCard#create",                verb: "POST",  path: "/creditCard" },
+    # Overrides Model#create to skip the re-fetch: there is no read endpoint.
+    { file: "potential_customer.rb", method: "PotentialCustomer#create",         verb: "POST",  path: "/potentialCustomer" },
+    { file: "charge.rb",             method: "Charge#settle",                    verb: "PATCH", path: "/charge/:id/settle" },
+    { file: "charge.rb",             method: "Charge#pix",                       verb: "GET",   path: "/charge/:id/pix" },
+    { file: "charge.rb",             method: "Charge#cancel",                    verb: "POST",  path: "/charge/cancel/:id" },
+    { file: "charge.rb",             method: "Charge#send_email",                verb: "POST",  path: "/charge/sendEmail/:id" },
+    { file: "contract.rb",           method: "Contract#end_contract",            verb: "PATCH", path: "/contract/:id/end" },
+    { file: "recurring_sale.rb",     method: "RecurringSale#end_recurring_sale", verb: "PATCH", path: "/recurringSale/:id/end" },
+    { file: "room_booking.rb",       method: "RoomBooking#cancel",               verb: "PATCH", path: "/room/booking/:id/cancel" },
+    { file: "room_booking.rb",       method: "RoomBooking#checkout",             verb: "POST",  path: "/room/booking/:id/checkout" },
+    { file: "room_booking.rb",       method: "RoomBooking.checkin",              verb: "POST",  path: "/checkin" },
+    { file: "room_booking.rb",       method: "RoomBooking.standalone_checkout",  verb: "POST",  path: "/checkout" }
   ].freeze
 
   def self.model_classes
@@ -68,7 +78,7 @@ RSpec.describe "API v2 contract" do
   end
 
   describe "resource URLs" do
-    model_classes.each do |klass|
+    (model_classes - CREATE_ONLY).each do |klass|
       context klass.name.split("::").last do
         it "lists at a documented path" do
           path = klass.url.to_s
@@ -79,6 +89,15 @@ RSpec.describe "API v2 contract" do
           path = klass.show_url(":id").to_s
           expect(allowed?("GET", path)).to be(true), -> { explain("GET", path) }
         end
+      end
+    end
+  end
+
+  describe "create-only resources" do
+    CREATE_ONLY.each do |klass|
+      it "#{klass.name.split('::').last} creates at a documented path" do
+        path = klass.show_url.to_s
+        expect(allowed?("POST", path)).to be(true), -> { explain("POST", path) }
       end
     end
   end
