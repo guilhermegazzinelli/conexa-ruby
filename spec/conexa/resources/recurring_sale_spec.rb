@@ -16,7 +16,7 @@ RSpec.describe Conexa::RecurringSale do
       end
 
       it 'supports action paths' do
-        expect(described_class.show_url('end', 555)).to eq('/recurringSale/end/555')
+        expect(described_class.show_url(555, 'end')).to eq('/recurringSale/555/end')
       end
     end
   end

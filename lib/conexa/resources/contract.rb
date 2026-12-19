@@ -160,7 +160,7 @@ module Conexa
     # @return [self]
     def set_end_date(params = {})
       params = self.class.normalize_end_params(params)
-      Conexa::Request.patch(self.class.show_url("end", primary_key), params: params).call(class_name)
+      Conexa::Request.patch(self.class.show_url(primary_key, "end"), params: params).call(class_name)
       self
     end
     alias_method :end_contract, :set_end_date

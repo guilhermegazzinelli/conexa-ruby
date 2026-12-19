@@ -13,11 +13,11 @@ RSpec.describe "action endpoints" do
   let(:base) { "https://test.conexa.app/index.php/api/v2" }
 
   describe Conexa::Charge do
-    it "settles with PATCH /charge/settle/:id" do
+    it "settles with PATCH /charge/:id/settle" do
       sent = capture_request { described_class.settle(555) }
 
       expect(sent.method).to eq(:patch)
-      expect(sent.uri.to_s).to end_with("/charge/settle/555")
+      expect(sent.uri.to_s).to end_with("/charge/555/settle")
     end
 
     it "passes the documented settlement payload through camelized" do
@@ -37,29 +37,29 @@ RSpec.describe "action endpoints" do
       )
     end
 
-    it "reads the PIX QR code with GET /charge/pix/:id" do
+    it "reads the PIX QR code with GET /charge/:id/pix" do
       sent = capture_request { described_class.pix(555) }
 
       expect(sent.method).to eq(:get)
-      expect(sent.uri.to_s).to include("/charge/pix/555")
+      expect(sent.uri.to_s).to include("/charge/555/pix")
     end
   end
 
   describe Conexa::RecurringSale do
-    it "ends with PATCH /recurringSale/end/:id" do
+    it "ends with PATCH /recurringSale/:id/end" do
       sent = capture_request { described_class.end_recurring_sale(42, date: "2026-08-11") }
 
       expect(sent.method).to eq(:patch)
-      expect(sent.uri.to_s).to end_with("/recurringSale/end/42")
+      expect(sent.uri.to_s).to end_with("/recurringSale/42/end")
     end
   end
 
   describe Conexa::Contract do
-    it "ends with PATCH /contract/end/:id" do
+    it "ends with PATCH /contract/:id/end" do
       sent = capture_request { described_class.end_contract(789, date: "2026-08-11") }
 
       expect(sent.method).to eq(:patch)
-      expect(sent.uri.to_s).to end_with("/contract/end/789")
+      expect(sent.uri.to_s).to end_with("/contract/789/end")
     end
 
     it "sends the documented field names" do

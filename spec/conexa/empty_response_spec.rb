@@ -5,8 +5,8 @@ require "spec_helper"
 # Regression cover for the most damaging defect in 0.1.1: a successful write that
 # answers with an empty body was reported to the caller as a crash.
 #
-# `PATCH /charge/settle/:id` documents `204` with an empty body as its success
-# response, and `PATCH /contract/end/:id` answers `200` with one. Request#run
+# `PATCH /charge/:id/settle` documents `204` with an empty body as its success
+# response, and `PATCH /contract/:id/end` answers `200` with one. Request#run
 # decoded either to nil and then called .dig on it, raising a bare NoMethodError
 # — not a Conexa::ConexaError, so `rescue Conexa::ConexaError` did not catch it.
 #
@@ -27,17 +27,17 @@ RSpec.describe "responses with no body" do
       "an empty 201"       => { status: 201, body: "" }
     }.each do |label, response|
       it "returns {} for #{label}" do
-        stub_request(:patch, "#{base}/charge/settle/555").to_return(**response)
+        stub_request(:patch, "#{base}/charge/555/settle").to_return(**response)
 
-        expect(Conexa::Request.patch("/charge/settle/555", params: {}).run).to eq({})
+        expect(Conexa::Request.patch("/charge/555/settle", params: {}).run).to eq({})
       end
     end
 
     it "still raises for a genuinely malformed body" do
-      stub_request(:patch, "#{base}/charge/settle/555")
+      stub_request(:patch, "#{base}/charge/555/settle")
         .to_return(status: 200, body: "{ not json")
 
-      expect { Conexa::Request.patch("/charge/settle/555", params: {}).run }
+      expect { Conexa::Request.patch("/charge/555/settle", params: {}).run }
         .to raise_error(Conexa::ResponseError)
     end
 
@@ -61,7 +61,7 @@ RSpec.describe "responses with no body" do
     end
 
     it "settles a charge that answers 204 without raising" do
-      stub_request(:patch, "#{base}/charge/settle/555").to_return(status: 204, body: "")
+      stub_request(:patch, "#{base}/charge/555/settle").to_return(status: 204, body: "")
 
       charge = nil
       expect { charge = Conexa::Charge.settle(555, settlement_date: "2026-08-11") }
@@ -74,7 +74,7 @@ RSpec.describe "responses with no body" do
         status: 200, body: '{"data":{"contractId":789,"status":"active"}}',
         headers: { "Content-Type" => "application/json" }
       )
-      stub_request(:patch, "#{base}/contract/end/789").to_return(status: 200, body: "")
+      stub_request(:patch, "#{base}/contract/789/end").to_return(status: 200, body: "")
 
       expect { Conexa::Contract.end_contract(789, date: "2026-08-11") }.not_to raise_error
     end

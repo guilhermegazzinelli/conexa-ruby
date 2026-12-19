@@ -17,7 +17,7 @@ module Conexa
     # @return [self]
     def end_recurring_sale(params = {})
       params = Util.normalize_end_date_param(params)
-      Conexa::Request.patch(self.class.show_url("end", primary_key), params: params).call(class_name)
+      Conexa::Request.patch(self.class.show_url(primary_key, "end"), params: params).call(class_name)
       self
     end
     alias_method :set_end_date, :end_recurring_sale

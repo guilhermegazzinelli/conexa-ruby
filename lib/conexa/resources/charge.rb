@@ -104,14 +104,14 @@ module Conexa
     # @option params [Boolean] :send_email defaults to false
     # @return [self]
     def settle(params = {})
-      Conexa::Request.patch(self.class.show_url("settle", primary_key), params: params).call(class_name)
+      Conexa::Request.patch(self.class.show_url(primary_key, "settle"), params: params).call(class_name)
       self
     end
 
     # Get PIX QR Code for this charge
     # @return [ConexaObject] PIX data including qr_code and qr_code_base64
     def pix
-      Conexa::Request.get(self.class.show_url("pix", primary_key)).call("pix")
+      Conexa::Request.get(self.class.show_url(primary_key, "pix")).call("pix")
     end
 
     # Cancel this charge

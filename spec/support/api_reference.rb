@@ -97,35 +97,49 @@ module ApiReference
     # So the response is the *last* block of the example, unless that block was
     # itself introduced as the request (a 204 that shows only what was sent).
     def each_response_block(lines)
-      examples = []
-      block = nil
-      intro = nil
-
-      lines.each do |line|
-        if block
-          if line.start_with?("```")
-            examples.last[:blocks] << { body: block.join("\n"), request: intro } if examples.any?
-            block = nil
-          else
-            block << line
-          end
-        elsif (match = EXAMPLE.match(line))
-          examples << { status: match[1].to_i, blocks: [] }
-          intro = nil
-        elsif line.start_with?("```json")
-          block = []
-        elsif !line.strip.empty?
-          intro = line.match?(REQUEST) && line.rstrip.end_with?(":")
-        end
-      end
-
-      examples.each do |example|
+      examples(lines).each do |example|
         next unless example[:status].between?(200, 299)
 
         last = example[:blocks].last
         next if last.nil? || (last[:request] && example[:blocks].size == 1)
 
         yield last[:body]
+      end
+    end
+
+    # @return [Array<Hash>] {status:, blocks: [{body:, request:}]} per example
+    def examples(lines)
+      result = []
+      block = nil
+      intro = nil
+
+      lines.each do |line|
+        if block
+          next block << line unless line.start_with?("```")
+
+          result.last&.fetch(:blocks)&.push(body: block.join("\n"), request: intro)
+          block = nil
+        elsif line.start_with?("```json")
+          block = []
+        else
+          intro = read_prose(line, result, intro)
+        end
+      end
+
+      result
+    end
+
+    # A prose line either opens a new example or, when it says "Requisição do
+    # exemplo" and ends in a colon, announces that the next block is the request.
+    # @return [Boolean, nil] the updated "next block is a request" flag
+    def read_prose(line, result, intro)
+      if (match = EXAMPLE.match(line))
+        result << { status: match[1].to_i, blocks: [] }
+        nil
+      elsif line.strip.empty?
+        intro
+      else
+        line.match?(REQUEST) && line.rstrip.end_with?(":")
       end
     end
 

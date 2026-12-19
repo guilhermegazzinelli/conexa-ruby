@@ -29,7 +29,7 @@ module Conexa
 
     # The authentication exemption is tied to these paths, not to the caller's
     # `auth:` flag. `Request.auth` is public, so trusting the flag alone let any
-    # write opt out of the guard with `Request.auth("/charge/settle/1", …)`.
+    # write opt out of the guard with `Request.auth("/charge/1/settle", …)`.
     AUTH_PATHS = %w(/auth).freeze
 
     def run
@@ -37,9 +37,9 @@ module Conexa
 
       response = RestClient::Request.execute request_params
 
-      # A successful write may answer with no body at all: PATCH /charge/settle/:id
+      # A successful write may answer with no body at all: PATCH /charge/:id/settle
       # documents 204 + empty body as its success response, and
-      # PATCH /contract/end/:id answers 200 with one. With the Oj adapter,
+      # PATCH /contract/:id/end answers 200 with one. With the Oj adapter,
       # MultiJson.decode("") returns nil *without* raising ParseError, so the
       # nil has to be caught here rather than in a rescue.
       body = response.body.to_s

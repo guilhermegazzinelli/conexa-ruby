@@ -120,7 +120,7 @@ RSpec.describe "API error normalisation" do
   # failure.
   describe "using a code as control flow" do
     it "identifies an already-settled charge" do
-      stub_request(:patch, "#{base}/charge/settle/555").to_return(
+      stub_request(:patch, "#{base}/charge/555/settle").to_return(
         status: 422,
         body: { message: "It was not possible to process your request",
                 errors: [{ code: "CHARGE_11",
@@ -129,7 +129,7 @@ RSpec.describe "API error normalisation" do
       )
 
       already_settled = begin
-        Conexa::Request.patch("/charge/settle/555", params: {}).run
+        Conexa::Request.patch("/charge/555/settle", params: {}).run
         false
       rescue Conexa::ResponseError => e
         e.api_error_codes.include?("CHARGE_11")

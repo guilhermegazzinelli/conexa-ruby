@@ -11,8 +11,8 @@ RSpec.describe "review fixes" do
 
   # The verb was fixed for RecurringSale, but the field name was only fixed for
   # Contract — so `end_date:` still went out as `endDate` here and 400'd. The
-  # collection documents `date` as required on PATCH /recurringSale/end/:id,
-  # exactly as on /contract/end/:id.
+  # collection documents `date` as required on PATCH /recurringSale/:id/end,
+  # exactly as on /contract/:id/end.
   describe Conexa::RecurringSale do
     it "sends the documented date field" do
       sent = capture_request { described_class.end_recurring_sale(42, date: "2026-08-12") }

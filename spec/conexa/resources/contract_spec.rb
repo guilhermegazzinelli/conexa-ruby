@@ -16,7 +16,7 @@ RSpec.describe Conexa::Contract do
       end
 
       it 'supports action paths' do
-        expect(described_class.show_url('end', 456)).to eq('/contract/end/456')
+        expect(described_class.show_url(456, 'end')).to eq('/contract/456/end')
       end
     end
   end

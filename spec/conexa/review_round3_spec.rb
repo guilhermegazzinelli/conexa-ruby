@@ -105,7 +105,7 @@ RSpec.describe "review round 3" do
     it "does not let the auth flag exempt a non-auth path" do
       Conexa.configuration.read_only = true
 
-      expect { Conexa::Request.auth("/charge/settle/789", params: { amount: 100 }).run }
+      expect { Conexa::Request.auth("/charge/789/settle", params: { amount: 100 }).run }
         .to raise_error(Conexa::ReadOnlyError)
     end
 

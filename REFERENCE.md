@@ -370,7 +370,7 @@ contract.save
 contract.destroy
 ```
 
-**API endpoints:** `POST /contract`, `GET /contract/:id`, `PATCH /contract/:id`, `DELETE /contract/:id`, `PATCH /contract/end/:id`, `GET /contracts`
+**API endpoints:** `POST /contract`, `GET /contract/:id`, `PATCH /contract/:id`, `DELETE /contract/:id`, `PATCH /contract/:id/end`, `GET /contracts`
 
 **Create attributes:**
 - `customer_id` - Customer ID (required)
@@ -473,7 +473,7 @@ charge.cancel
 Conexa::Charge.cancel(789)
 ```
 
-**API endpoints:** `POST /charge`, `GET /charge/:id`, `GET /charges`, `PATCH /charge/settle/:id`, `GET /charge/pix/:id`
+**API endpoints:** `POST /charge`, `GET /charge/:id`, `GET /charges`, `PATCH /charge/:id/settle`, `GET /charge/:id/pix`
 
 **Create attributes:**
 - `sales_ids` - Array of sale IDs to include in charge
@@ -633,7 +633,7 @@ Conexa::RecurringSale.end_recurring_sale(555, date: '2024-12-31')
 rs.destroy
 ```
 
-**API endpoints:** `POST /recurringSale`, `GET /recurringSale/:id`, `PATCH /recurringSale/:id`, `DELETE /recurringSale/:id`, `PATCH /recurringSale/end/:id`, `GET /recurringSales`
+**API endpoints:** `POST /recurringSale`, `GET /recurringSale/:id`, `PATCH /recurringSale/:id`, `DELETE /recurringSale/:id`, `PATCH /recurringSale/:id/end`, `GET /recurringSales`
 
 **Create attributes:**
 - `customer_id` - Customer ID

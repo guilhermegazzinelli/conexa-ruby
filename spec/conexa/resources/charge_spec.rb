@@ -16,7 +16,7 @@ RSpec.describe Conexa::Charge do
       end
 
       it 'returns charge endpoint with action' do
-        expect(described_class.show_url('settle', 789)).to eq('/charge/settle/789')
+        expect(described_class.show_url(789, 'settle')).to eq('/charge/789/settle')
       end
     end
   end

@@ -35,9 +35,9 @@ RSpec.describe "read-only mode" do
     end
 
     it "refuses before the request reaches the network" do
-      stub = stub_request(:patch, "#{base}/charge/settle/555")
+      stub = stub_request(:patch, "#{base}/charge/555/settle")
 
-      expect { Conexa::Request.patch("/charge/settle/555", params: {}).run }
+      expect { Conexa::Request.patch("/charge/555/settle", params: {}).run }
         .to raise_error(Conexa::ReadOnlyError)
       expect(stub).not_to have_been_requested
     end
@@ -69,9 +69,9 @@ RSpec.describe "read-only mode" do
 
   describe "when disabled" do
     it "allows writes" do
-      stub_request(:patch, "#{base}/charge/settle/555").to_return(status: 204, body: "")
+      stub_request(:patch, "#{base}/charge/555/settle").to_return(status: 204, body: "")
 
-      expect { Conexa::Request.patch("/charge/settle/555", params: {}).run }.not_to raise_error
+      expect { Conexa::Request.patch("/charge/555/settle", params: {}).run }.not_to raise_error
     end
 
     it "reports as not read_only?" do
@@ -81,14 +81,14 @@ RSpec.describe "read-only mode" do
 
   describe "Conexa.read_only with a block" do
     it "applies only inside the block" do
-      stub_request(:patch, "#{base}/charge/settle/555").to_return(status: 204, body: "")
+      stub_request(:patch, "#{base}/charge/555/settle").to_return(status: 204, body: "")
 
       Conexa.read_only do
-        expect { Conexa::Request.patch("/charge/settle/555", params: {}).run }
+        expect { Conexa::Request.patch("/charge/555/settle", params: {}).run }
           .to raise_error(Conexa::ReadOnlyError)
       end
 
-      expect { Conexa::Request.patch("/charge/settle/555", params: {}).run }.not_to raise_error
+      expect { Conexa::Request.patch("/charge/555/settle", params: {}).run }.not_to raise_error
     end
 
     it "restores the previous state even when the block raises" do
