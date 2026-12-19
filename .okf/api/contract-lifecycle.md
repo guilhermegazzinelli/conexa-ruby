@@ -1,10 +1,10 @@
 ---
 type: Endpoint
 title: Contract create and end
-description: POST /contract and PATCH /contract/end/:id — the conditional dueDay rule, the atomic create-and-settle option, and the fact that "end" also amends and reopens.
+description: POST /contract and PATCH /contract/:id/end — the conditional dueDay rule, the atomic create-and-settle option, and the fact that "end" also amends and reopens.
 resource: https://{tenant}.conexa.app/index.php/api/v2/contract
 tags: [contract, api-contract]
-timestamp: 2026-08-13T18:00:00Z
+timestamp: 2026-12-19T12:00:00Z
 ---
 
 # Overview
@@ -23,7 +23,12 @@ Contracts are the recurring-billing primitive: a customer plus a plan plus a
 frequency, which generates sales on a schedule. Two operations carry almost all
 the difficulty.
 
-# `PATCH /contract/end/:id`
+# `PATCH /contract/:id/end`
+
+The path moved in the 2026-12 documentation (it was `/contract/end/:id`, and
+`/recurringSale/end/:id` became `/recurringSale/:id/end` the same way). 0.3.0 emits
+the new path with no fallback. **Not yet validated against a live tenant**; see
+[Validating against the live API](../operations/validating-against-the-api.md).
 
 **It is not only a terminator.** The documented purpose is *"encerra um contrato
 ativo **ou atualiza a data de encerramento** de um contrato"* — it closes *and*
@@ -87,5 +92,5 @@ even when the plan configures one), `membershipFee`, `fidelityDate`, `sellerId`,
 
 # Citations
 
-[1] [Vendored Postman collection](postman-collection.md) — *Contract > /contract* and *Contract > /contract/end/:id*.
+[1] [Vendored API v2 reference](api-v2-reference.md) — *Contract > /contract* and *Contract > /contract/:id/end* (the [2026-08 collection](postman-collection.md) has the old path).
 [2] Reopen-on-future-date and `costCenterId` rejection verified against a production tenant, 2026-08-07 — [issue #20](https://github.com/guilhermegazzinelli/conexa-ruby/issues/20).

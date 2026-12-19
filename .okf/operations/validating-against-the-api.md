@@ -3,7 +3,7 @@ type: Runbook
 title: Validating against the live API
 description: How to check a claim about the API without a test tenant — read-only probing, what the collection can and cannot settle, and the endpoints that are never touched.
 tags: [api-contract, testing, auth]
-timestamp: 2026-08-13T19:00:00Z
+timestamp: 2026-12-19T12:00:00Z
 ---
 
 # Overview
@@ -43,9 +43,13 @@ holds the key and answers `conexa.py raw "/rota"` without exporting anything.
 
 # What is off limits
 
-Never probed, in any mode: `PATCH /charge/settle/:id`, `PATCH /contract/end/:id`,
-`PATCH /recurringSale/end/:id`, `POST /room/booking/:id/checkout`, and every
+Never probed, in any mode (paths as of 2026-12): `PATCH /charge/:id/settle`,
+`PATCH /bill/:id/settle`, `POST /charge/:id/payWithCreditCard`,
+`PATCH /contract/:id/end`, `PATCH /recurringSale/:id/end`, `POST /room/booking/:id/checkout`, and every
 `DELETE`. Settling moves money and can issue an NF-e.
+
+With one exception for the four moved action paths, described under "Pending live
+checks" below, because their only open question is the route, not the behaviour.
 
 A write mode was designed and dropped. It would have used a sentinel id that does
 not exist — the API distinguishes "route does not exist" from "resource does not
@@ -89,7 +93,63 @@ were finally pinned down.
 Still open, because answering it requires a write: whether a successful write ever
 answers `200 {}` rather than `204` with no body. The gem handles both.
 
+# Pending live checks for 0.3.0
+
+0.3.0 was written against [the vendored reference](../api/api-v2-reference.md)
+(2026-12-19) and stubbed HTTP. **None of the following has been run against a
+tenant.** The maintainer is to provide a token later; until then the CHANGELOG
+marks these as not validated.
+
+## The four action paths that moved
+
+| Method | New path | Old path |
+|--------|----------|----------|
+| `Charge#pix` | `GET /charge/:id/pix` | `GET /charge/pix/:id` |
+| `Charge#settle` | `PATCH /charge/:id/settle` | `PATCH /charge/settle/:id` |
+| `Contract#set_end_date` | `PATCH /contract/:id/end` | `PATCH /contract/end/:id` |
+| `RecurringSale#end_recurring_sale` | `PATCH /recurringSale/:id/end` | `PATCH /recurringSale/end/:id` |
+
+The gem has no fallback, so a tenant still answering only the old path gives `404`.
+
+Safe method, in order:
+
+1. **`GET /charge/:id/pix`** with a real charge id. It is a read, so it is safe.
+2. **The three `PATCH`es with a nonexistent id (`0`)**, never a real one. The API
+   distinguishes "route does not exist" from "resource does not exist" (see
+   [Reading the errors](#reading-the-errors)): `This X does not exist or you have no
+   permission…` means the route exists and nothing was processed; `Unable to
+   resolve the request` means the route is wrong. Nothing is performed in either case.
+   Do this with a transport call (`Conexa::Request`), not `Charge.settle(0)`, which
+   calls `find` first and answers `NotFound` without reaching the route.
+
+## New read endpoints
+
+Plain `GET`s, safe to probe read-only; check status, envelope and key names only:
+
+- `/room/:id`, `/rooms`
+- `/customerService/:id`, `/customerServices`
+- `/correspondence/:id`, `/correspondences`
+- `/account/:id/movements`
+- `/extraField/:id`, `/extraFields`
+
+For each, confirm that `pagination` is `{hasNext, limit, offset}`, that the primary
+key is the one the gem assumes (`room_id`, `customer_service_id`,
+`correspondence_id`, and `id` for extra fields), and that the array filters work
+with the bracket key (`companyId[]=3,4`). Also check the response renames the gem
+now reads defensively: `serviceCategoryId`, `isCompanyPartner`, `municipalBenefit`,
+the `product` object on `GET /sale`, and `place` on room bookings.
+
+## New writes (no safe probe)
+
+`POST /potentialCustomer`, `POST`/`PATCH`/`DELETE` on `/extraField`,
+`POST /costCenter`, `PATCH /bill/:id`, `PATCH /bill/:id/settle`,
+`POST /contract/:id/signature/request`, `POST /room/booking/simulate` and
+`POST /charge/:id/payWithCreditCard` can only be checked by performing them.
+`simulate` is the one harmless write; the others need a disposable record, and
+`payWithCreditCard` is documented as under development by Conexa itself.
+
 # Citations
+
 
 [1] `claude_scripts/probe_api_shapes/README.md`.
 [2] Probes run read-only against the Checkbits production tenant, 2026-08-12 and 2026-08-13.

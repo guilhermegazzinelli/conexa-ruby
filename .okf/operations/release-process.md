@@ -54,6 +54,10 @@ were never actually committed.
 
 ## What ships
 
+Note for 0.3.0: the READMEs link to `docs/MIGRATING-0.3.0.md` and
+`docs/api-v2-reference.md`, but `docs/` is not in the allowlist, so those links
+resolve on GitHub and not from the installed gem or the RubyGems page.
+
 Since 0.2.0 `spec.files` is an explicit allowlist: `lib/` plus the documentation.
 Before that it packaged the whole repository, so the published gem carried
 `docs/postman-collection.json` (1.7 MB) against 58 KB of library code — 0.1.1 is

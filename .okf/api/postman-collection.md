@@ -4,10 +4,16 @@ title: Vendored Postman collection
 description: docs/postman-collection.json is the only complete source for request bodies, required flags and error codes — and the thing every gem claim should be checked against.
 resource: file://docs/postman-collection.json
 tags: [api-contract, testing]
-timestamp: 2026-08-13T16:00:00Z
+timestamp: 2026-12-19T12:00:00Z
 ---
 
 # Overview
+
+> **Superseded on 2026-12-19** by [the Markdown reference](api-v2-reference.md)
+> (`docs/api-v2-reference.md`, 95 operations). The JSON described below is kept in
+> the repo as history; no spec or script reads it any more, and its action paths
+> (`/charge/settle/:id` and the like) are the pre-2026-12 ones. Decision pending on
+> whether to delete it. The text below describes it as of 2026-08-13.
 
 `docs/postman-collection.json` (~1.8 MB) is a vendored copy of Conexa's published
 Postman collection. It documents **83 operations** with field tables,

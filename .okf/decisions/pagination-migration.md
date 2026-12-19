@@ -1,9 +1,9 @@
 ---
 type: Decision
 title: Default to limit/offset pagination
-description: v0.1.0 made limit/offset the default and kept page/size behind a deprecation warning — a breaking change to the return of every listing call, with a removal date of 2026-08-01 that has now passed.
+description: v0.1.0 made limit/offset the default and kept page/size behind a deprecation warning; 0.2.0 converted it; 0.3.0 removed it and raises ParamError.
 tags: [pagination, legacy]
-timestamp: 2026-08-11T18:40:00Z
+timestamp: 2026-12-19T12:00:00Z
 ---
 
 # Overview
@@ -47,7 +47,18 @@ converting fixes them silently, whereas raising would break code that at least
 ran. See [page is accepted and silently
 ignored](../defects/page-param-silently-ignored.md).
 
+# Closed in 0.3.0: removed
+
+The conversion was always meant to be temporary (0.2.0 named 0.3.0 for removal).
+In 0.3.0 `page:`/`size:` and the positional `(page, size)` form raise
+`Conexa::ParamError` before any request, with the `limit: size, offset: (page - 1)
+* size` formula in the message. The error is raised before a request is built, so nothing is half-done, and the
+warning had run for a full minor version. `Model.extract_page_size_or_params`
+became `Model.extract_pagination_params(**params)`. Migration text lives in
+`docs/MIGRATING-0.3.0.md`; the READMEs keep only a one-line pointer.
+
 # Citations
+
 
 [1] `CHANGELOG.md`, v0.1.0 — 2026-03-31.
 [2] `lib/conexa/model.rb` (`extract_page_size_or_params`), warning text with the 2026-08-01 date.

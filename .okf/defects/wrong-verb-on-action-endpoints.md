@@ -9,6 +9,8 @@ timestamp: 2026-08-11T18:40:00Z
 
 > **Resolved in 0.2.0.** All three methods send `PATCH`, and `end_contract` sends the documented `date`/`reasonId`/`unlinkCustomer` (`end_date:` survives as a deprecated alias). `Contract#set_end_date` is the new primary name. Covered by `spec/conexa/action_endpoints_spec.rb` and enforced by `spec/contract/api_contract_spec.rb`.
 >
+> The paths in the table below are the 2026-08 ones. In 0.3.0 all three moved to `/resource/:id/action` (`PATCH /contract/:id/end`, `PATCH /charge/:id/settle`, `PATCH /recurringSale/:id/end`); see the [resource catalogue](../architecture/resource-catalog.md).
+>
 > Kept because it explains why the code and specs look the way they do, and what to watch for if the area is touched again.
 
 # Overview

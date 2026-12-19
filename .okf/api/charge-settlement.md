@@ -1,10 +1,10 @@
 ---
 type: Endpoint
 title: Charge settlement
-description: PATCH /charge/settle/:id — a money-moving, NF-e-issuing write whose documented success response is 204 with an empty body, which the gem cannot parse.
-resource: https://{tenant}.conexa.app/index.php/api/v2/charge/settle/{id}
+description: PATCH /charge/:id/settle — a money-moving, NF-e-issuing write whose documented success response is 204 with an empty body, which the gem cannot parse.
+resource: https://{tenant}.conexa.app/index.php/api/v2/charge/{id}/settle
 tags: [charge, api-contract, errors]
-timestamp: 2026-08-11T13:23:00Z
+timestamp: 2026-12-19T12:00:00Z
 ---
 
 # Overview
@@ -16,7 +16,13 @@ response a financial concern, not a cosmetic one.
 
 # Schema
 
-`PATCH /charge/settle/:id`
+`PATCH /charge/:id/settle`
+
+> **Path moved in the 2026-12 documentation.** It was `/charge/settle/:id` in the
+> 2026-08 collection. 0.3.0 emits the new path and does not fall back to the old
+> one, so a tenant that still answers only the old path returns `404`. **Not yet
+> validated against a live tenant** — see
+> [Validating against the live API](../operations/validating-against-the-api.md).
 
 | Field | Type | Required | Notes |
 |-------|------|----------|-------|
@@ -47,10 +53,13 @@ This has already caused two double-settlements and two NF-e in production.
 charge fails with it. That is a useful signal — a consumer that recognises
 `CHARGE_11` can treat it as "already done" rather than a hard error.
 
-The gem's `Charge#settle` sends `POST`, which 404s before reaching any of this:
-[wrong HTTP verb on action endpoints](../defects/wrong-verb-on-action-endpoints.md).
+Until 0.2.0 the gem's `Charge#settle` sent `POST`, which 404s before reaching any of
+this: [wrong HTTP verb on action endpoints](../defects/wrong-verb-on-action-endpoints.md).
+
+A sibling, `PATCH /bill/:id/settle` (`Bill#settle`, 0.3.0), also moves money and is
+not safe to retry blindly; it answers with `remainderBillId` rather than an empty body.
 
 # Citations
 
-[1] [Vendored Postman collection](postman-collection.md) — *Charge > /charge/settle/:id*, documented responses `204`, `400`, `404`, `422`.
+[1] [Vendored API v2 reference](api-v2-reference.md) — `PATCH /charge/:id/settle`; documented responses `204`, `400`, `404`, `422` (the same in the [2026-08 collection](postman-collection.md) under the old path).
 [2] Production double-settlement incident, 2026-08-07 — [issue #20](https://github.com/guilhermegazzinelli/conexa-ruby/issues/20).

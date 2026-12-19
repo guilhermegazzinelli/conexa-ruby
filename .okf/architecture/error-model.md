@@ -3,7 +3,7 @@ type: Component
 title: Error model
 description: The exception taxonomy raised by Request#run, and how the API's two different error shapes land in it.
 tags: [errors, http]
-timestamp: 2026-08-12T23:30:00Z
+timestamp: 2026-12-19T12:00:00Z
 ---
 
 # Overview
@@ -19,14 +19,25 @@ own.
 | `Conexa::ConexaError` | — | base class for everything below |
 | `Conexa::NotFound` | HTTP 404 with a decodable body | the parsed response, request params |
 | `Conexa::ResponseError` | any other HTTP error **with** a `message` key; also any undecodable error body | request params, the RestClient error, a composed message |
+| `Conexa::RateLimitError` | HTTP **429** on any verb (since 0.3.0); subclass of `ResponseError` | `#limit`, `#remaining`, `#retry_after` (Integer or nil, from `X-Rate-Limit-Limit`, `-Remaining`, `-Reset`) |
 | `Conexa::ValidationError` | an HTTP error body **without** a `message` key | a list of `ParamError` built from `response['message']` |
 | `Conexa::ConnectionError` | failures to *reach* the API: `SocketError`, `RestClient::ServerBrokeConnection`, `RestClient::SSLCertificateNotVerified`, `RestClient::Exceptions::Timeout` | the underlying error |
-| `Conexa::RequestError` | client-side guard failures, before anything is sent: blank id, bad `limit`/`offset`/`page`/`size`, a path that will not parse as a URL | — |
+| `Conexa::RequestError` | client-side guard failures, before anything is sent: blank id, bad `limit`/`offset`, create-only and read-only resources called on an unsupported method, a path that will not parse as a URL | — |
 | `Conexa::ReadOnlyError` | a mutating verb while [read-only mode](read-only-mode.md) is on | — |
 | `Conexa::MissingCredentialsError` | nothing, since 0.2.0 — kept for compatibility after the JWT auth path was removed | — |
 
+## Rate limiting (0.3.0)
+
+The API allows 60 requests per minute. A 429 raises `Conexa::RateLimitError` from
+the same `rescue` chain, ahead of the generic `ResponseError` branch. The message
+includes `Rate limit exceeded!`. Because the class **inherits** from
+`ResponseError`, a caller must rescue it first: `rescue ResponseError` above
+`rescue RateLimitError` swallows it. The gem does not retry, sleep or throttle: a
+retry against a 60/min limit is a decision for the caller (an opt-in retry is a
+possible future issue). A 429 on a write means the write was not performed.
+
 `ValidationError` is effectively unreachable against the real contract: all 161
-error responses in [the collection](../api/postman-collection.md) carry a
+error responses in [the 2026-08 collection](../api/postman-collection.md) carry a
 `message`, and this branch only fires without one. Until 0.2.0 it also rendered as
 the bare string `"Conexa::ValidationError"` and its `#to_h` raised — it now
 reports what actually arrived. Treat reaching it as a sign the API returned
@@ -73,7 +84,14 @@ It now returns `{}`.
 0.2.0 also adds `Conexa::ReadOnlyError`, raised before a mutating request is sent
 while [read-only mode](read-only-mode.md) is on.
 
+Page and size arguments no longer reach the pipeline: since 0.3.0 `page:`/`size:`
+raise `Conexa::ParamError` (type `removed`) in `Model.extract_pagination_params`,
+before a request is built. `Charge#pay_with_credit_card` scrubs card data (number,
+expiration date, CVC, name) from the `request_params` and the RestClient request
+kept on the error it raises, so logging the exception does not log a card.
+
 # Citations
+
 
 [1] `lib/conexa/errors.rb`, `lib/conexa/request.rb` — gem v0.1.1.
 [2] Error shapes confirmed against [the published collection](../api/postman-collection.md) and live production traffic, 2026-08-07 ([issue #20](https://github.com/guilhermegazzinelli/conexa-ruby/issues/20)).
