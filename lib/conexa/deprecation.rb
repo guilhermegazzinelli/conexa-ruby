@@ -14,15 +14,17 @@ module Conexa
     class << self
       # @param key [Object] identifies the deprecation, not the call site
       # @param message [String] what changed and what to do instead
+      # @param label [String] prefix of the warning line; experimental-endpoint
+      #   notices use their own so they are not mistaken for a deprecation
       # @return [nil]
-      def warn_once(key, message)
+      def warn_once(key, message, label: "DEPRECATION WARNING")
         @mutex.synchronize do
           return nil if @seen[key]
 
           @seen[key] = true
         end
 
-        Kernel.warn("DEPRECATION WARNING: #{message}")
+        Kernel.warn("#{label}: #{message}")
         nil
       end
 

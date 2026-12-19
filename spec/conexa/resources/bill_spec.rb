@@ -19,9 +19,8 @@ RSpec.describe Conexa::Bill do
 
   describe 'instance methods' do
     describe '#save' do
-      it 'raises NoMethodError (read-only)' do
-        bill = described_class.new('id' => 1)
-        expect { bill.save }.to raise_error(NoMethodError)
+      it 'is the normal Model#save (PATCH /bill/:id), which needs an id' do
+        expect { described_class.new('amount' => 1).save }.to raise_error(Conexa::RequestError, 'Invalid ID')
       end
     end
   end

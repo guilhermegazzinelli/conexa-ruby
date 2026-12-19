@@ -56,7 +56,12 @@ RSpec.describe "API v2 contract" do
     { file: "room_booking.rb",       method: "RoomBooking#cancel",               verb: "PATCH", path: "/room/booking/:id/cancel" },
     { file: "room_booking.rb",       method: "RoomBooking#checkout",             verb: "POST",  path: "/room/booking/:id/checkout" },
     { file: "room_booking.rb",       method: "RoomBooking.checkin",              verb: "POST",  path: "/checkin" },
-    { file: "room_booking.rb",       method: "RoomBooking.standalone_checkout",  verb: "POST",  path: "/checkout" }
+    { file: "room_booking.rb",       method: "RoomBooking.standalone_checkout",  verb: "POST",  path: "/checkout" },
+    { file: "contract.rb",           method: "Contract#request_signature",        verb: "POST",  path: "/contract/:id/signature/request" },
+    { file: "bill.rb",               method: "Bill#settle",                       verb: "PATCH", path: "/bill/:id/settle" },
+    { file: "account.rb",            method: "Account.movements",                 verb: "GET",   path: "/account/:id/movements" },
+    { file: "room_booking.rb",       method: "RoomBooking.simulate",              verb: "POST",  path: "/room/booking/simulate" },
+    { file: "charge.rb",             method: "Charge#pay_with_credit_card",       verb: "POST",  path: "/charge/:id/payWithCreditCard" }
   ].freeze
 
   def self.model_classes

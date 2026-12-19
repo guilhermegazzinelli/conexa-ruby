@@ -165,7 +165,66 @@ module Conexa
     end
     alias_method :end_contract, :set_end_date
 
+    # Ask the unit's active e-signature integration (Conexa Sign or D4Sign) to
+    # send this contract out for signature.
+    #
+    # The API answers 204 with an empty body on success; there is no signature
+    # id to read back. Not idempotent: a repeated call asks the provider to send
+    # another request, so do not retry blindly after a timeout.
+    #
+    # Provider differences: +require_in_person_signature+ is D4Sign-only and
+    # +cancel_pending_request_after_days+ is Conexa Sign-only; the other provider
+    # accepts and ignores the field. Identity requirements left out follow the
+    # unit's integration settings. +role+ and +delivery_method+ are
+    # case-insensitive.
+    #
+    # Branch on the code, not the message (+e.api_error_codes+), on a 422:
+    # SIGNATURE_01 no active integration, SIGNATURE_05 company signer not found
+    # for +company_signers[].delivery_value+, SIGNATURE_06 provider failure (the
+    # one that is reasonable to retry later), SIGNATURE_09 inactive contract,
+    # SIGNATURE_13 Conexa Sign responsible-person data incomplete. SIGNATURE_02
+    # to _04, _07, _08, _10 to _12 and _14 are D4Sign account or safe settings.
+    #
+    # @example
+    #   contract.request_signature(
+    #     contract_template_id: 1,
+    #     company_signers:  [{ delivery_method: 'email', delivery_value: 'socio@empresa.com', role: 'sign' }],
+    #     customer_signers: [{ delivery_method: 'whatsapp', delivery_value: '5511911223344',
+    #                          role: 'sign', name: 'Maria Silva' }],
+    #     cancel_pending_request_after_days: 7
+    #   )
+    #
+    # @param params [Hash]
+    # @option params [Integer] :contract_template_id required
+    # @option params [String, nil] :contract_number substituted into the template
+    # @option params [Array<Hash>] :company_signers required, each with
+    #   +:delivery_method+ (+email+ or +whatsapp+), +:delivery_value+ (the
+    #   partner's e-mail or phone, who must exist in the registry) and +:role+
+    # @option params [Array<Hash>] :customer_signers required, each with
+    #   +:delivery_method+, +:delivery_value+, +:role+ and +:name+
+    # @option params [Boolean, nil] :require_photo
+    # @option params [Boolean, nil] :require_photo_with_selfie
+    # @option params [Boolean, nil] :require_digital_certificate present in the
+    #   documented example body, absent from its parameter table
+    # @option params [Boolean] :require_in_person_signature D4Sign only
+    # @option params [Integer] :cancel_pending_request_after_days Conexa Sign
+    #   only; minimum 0, and 0 turns automatic cancellation off for this request
+    # @return [self]
+    def request_signature(params = {})
+      Conexa::Request.post(self.class.show_url(primary_key, "signature", "request"), params: params).call(class_name)
+      self
+    end
+
     class << self
+      # Request a signature for a contract by ID
+      # @see #request_signature
+      # @param id [Integer, String] contract ID
+      # @param params [Hash]
+      # @return [Contract]
+      def request_signature(id, params = {})
+        find(id).request_signature(params)
+      end
+
       # Set a contract's end date by ID
       # @see #set_end_date
       # @param id [Integer, String] contract ID

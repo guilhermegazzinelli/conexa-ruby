@@ -10,6 +10,10 @@ module Conexa
   # @example List cost centers
   #   centers = Conexa::CostCenter.all(limit: 50)
   #
+  # @example Create a cost center (only +name+, up to 255 characters)
+  #   Conexa::CostCenter.create(name: 'Marketing')
+  #   # 422 COST_CENTER_01 when the name is already taken
+  #
   # @!attribute [r] cost_center_id
   #   @return [Integer] Cost center ID (also accessible as #id)
   # @!attribute [r] name

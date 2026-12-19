@@ -128,7 +128,69 @@ module Conexa
       self
     end
 
+    # --- pay_with_credit_card (experimental) --------------------------------
+
+    # Pay this open charge with a credit card (+POST /charge/:id/payWithCreditCard+).
+    #
+    # @note **Experimental.** Conexa marks this endpoint "Em Desenvolvimento":
+    #   it may change or disappear without notice. The first call in a process
+    #   prints a warning to stderr.
+    #
+    # Moves money. Not safe to retry blindly: after a timeout the card may have
+    # been charged. Read the charge back before trying again. The API answers
+    # 204 with an empty body on success. Card data is never logged by the gem,
+    # and the payload is stripped from {Conexa::ResponseError#request_params}
+    # when the call fails; do not log the params yourself either.
+    #
+    # Business failures are 422s carrying +CREDIT_CARD_xx+ codes (for example
+    # CREDIT_CARD_17, installments above the charge's limit); branch on
+    # +e.api_error_codes+.
+    #
+    # @param params [Hash]
+    # @option params [String] :number required
+    # @option params [String] :expiration_date required, MM/yy
+    # @option params [String] :cvc required, a String so leading zeros survive
+    # @option params [String] :name required, name printed on the card
+    # @option params [String, nil] :brand detected when nil or omitted
+    # @option params [Integer, nil] :installments_quantity 1 to 12, default 1
+    # @option params [Boolean, nil] :save_card store the tokenised card, default false
+    # @option params [Boolean, nil] :default with +save_card+, make it the main card
+    # @option params [Boolean, nil] :enable_recurring with +save_card+, toggle recurrence
+    # @return [self]
+    def pay_with_credit_card(params = {})
+      Deprecation.warn_once(
+        [self.class, :pay_with_credit_card],
+        "`Charge#pay_with_credit_card` é experimental: a Conexa marca POST " \
+        "/charge/:id/payWithCreditCard como \"Em Desenvolvimento\" e ele pode mudar " \
+        "sem aviso.",
+        label: "EXPERIMENTAL"
+      )
+
+      post_card_payment(params)
+      self
+    end
+
+    private
+
+    # The card number and CVC travel in the payload; keep them out of anything a
+    # caller might log from the exception.
+    def post_card_payment(params)
+      Conexa::Request.post(self.class.show_url(primary_key, "payWithCreditCard"), params: params).call(class_name)
+    rescue ResponseError => e
+      e.request_params[:payload] = "[FILTERED]" if e.request_params.is_a?(Hash) && e.request_params.key?(:payload)
+      raise
+    end
+
     class << self
+      # Pay a charge by ID with a credit card
+      # @note Experimental, see {Charge#pay_with_credit_card}.
+      # @param id [Integer, String] charge ID
+      # @param params [Hash] card data
+      # @return [Charge]
+      def pay_with_credit_card(id, params = {})
+        find(id).pay_with_credit_card(params)
+      end
+
       # Settle a charge by ID
       # @param id [Integer, String] charge ID
       # @param params [Hash] optional payment details
