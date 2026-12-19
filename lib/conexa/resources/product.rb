@@ -64,7 +64,7 @@ module Conexa
       self.class.deprecate(:category_id,
                            "`Product#category_id` foi renomeado para `service_category_id` na " \
                            "documentação da API v2 de 2026-12 (`categoryId` -> `serviceCategoryId`). " \
-                           "O alias será removido em conexa 0.3.0.")
+                           "O alias será removido em conexa 0.4.0.")
       service_category_id
     end
   end

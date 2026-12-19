@@ -33,7 +33,7 @@ module Conexa
       self.class.deprecate(:is_company_pertner,
                            "`Person#is_company_pertner` tinha um erro de grafia na API; a " \
                            "documentação de 2026-12 o corrigiu para `isCompanyPartner`. Use " \
-                           "`is_company_partner`. O alias será removido em conexa 0.3.0.")
+                           "`is_company_partner`. O alias será removido em conexa 0.4.0.")
       is_company_partner
     end
   end
