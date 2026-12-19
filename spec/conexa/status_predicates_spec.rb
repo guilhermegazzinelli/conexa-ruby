@@ -135,7 +135,7 @@ RSpec.describe "status predicates" do
     }.each do |operation, fields|
       it "#{operation} documents #{fields.join(", ")}" do
         method, path = operation.split(" ")
-        documented = PostmanCollection.response_fields(method, path)
+        documented = ApiReference.response_fields(method, path)
 
         expect(documented).to include(*fields)
       end
@@ -143,7 +143,7 @@ RSpec.describe "status predicates" do
 
     it "no contract response anywhere documents a status field" do
       %w[/contracts /contract/:id].each do |path|
-        expect(PostmanCollection.response_fields("GET", path)).not_to include("status")
+        expect(ApiReference.response_fields("GET", path)).not_to include("status")
       end
     end
   end

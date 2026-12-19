@@ -7,7 +7,7 @@ require "spec_helper"
 # The rest of the suite stubs HTTP with expectations written from the
 # implementation, so it cannot see a wrong verb, a wrong URL or a wrong field
 # name. This file compares what the gem emits against
-# docs/postman-collection.json, which is Conexa's own documentation.
+# docs/api-v2-reference.md, Conexa's own documentation (extracted 2026-12-19).
 #
 # It is the CI form of the sweep that found `Conexa::Company.url == "/companys"`.
 RSpec.describe "API v2 contract" do
@@ -57,11 +57,11 @@ RSpec.describe "API v2 contract" do
   end
 
   def allowed?(verb, path)
-    PostmanCollection.documented?(verb, path) || UNDOCUMENTED.include?([verb, path])
+    ApiReference.documented?(verb, path) || UNDOCUMENTED.include?([verb, path])
   end
 
   def explain(verb, path)
-    others = PostmanCollection.methods_for(path)
+    others = ApiReference.methods_for(path)
     return "#{verb} #{path} is not documented and is not on the UNDOCUMENTED allowlist" if others.empty?
 
     "#{verb} #{path} is not documented — the collection documents #{others.join('/')} for that path"
