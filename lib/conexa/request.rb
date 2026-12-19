@@ -67,6 +67,8 @@ module Conexa
              RestClient::Exceptions::Timeout => error
         raise Conexa::ConnectionError.new error
       rescue RestClient::Exception => error
+        raise_rate_limit_error(error) if error.http_code == 429
+
         begin
           # nil for an error carrying no body; MultiJson.decode(nil) returns nil
           # rather than raising, so the guard has to be here. An error body that
@@ -96,6 +98,20 @@ module Conexa
         # Only genuinely malformed JSON reaches here — empty and null bodies are
         # handled above, for every status.
         raise Conexa::ResponseError.new(request_params, response)
+    end
+
+    # HTTP 429. Decoding is best-effort: a rate-limit answer from a proxy or
+    # gateway may not be JSON, and it must still surface as RateLimitError.
+    def raise_rate_limit_error(error)
+      parsed = begin
+        MultiJson.decode(error.http_body.to_s)
+      rescue MultiJson::ParseError
+        nil
+      end
+      parsed = {} unless parsed.is_a?(Hash)
+      detail = parsed['message'] ? describe_api_error(parsed) : nil
+
+      raise Conexa::RateLimitError.new(request_params, error, detail, parsed)
     end
 
     # The API's `message` plus its `errors`, rendered as prose.

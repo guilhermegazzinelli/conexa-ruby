@@ -93,6 +93,55 @@ module Conexa
     end
   end
 
+  # Raised for HTTP 429 (the API allows 60 requests per minute).
+  #
+  # The gem does NOT retry, sleep or throttle: the error is raised immediately
+  # and callers should wait {#retry_after} seconds before trying again. Every
+  # request is blocked until the minute resets.
+  #
+  # Subclasses {ResponseError}, so `rescue Conexa::ResponseError` still catches it.
+  #
+  # @example
+  #   begin
+  #     Conexa::Charge.find(1)
+  #   rescue Conexa::RateLimitError => e
+  #     sleep(e.retry_after || 60)
+  #     retry
+  #   end
+  class RateLimitError < ResponseError
+    # @return [Integer, nil] X-Rate-Limit-Limit: max requests in 60 seconds
+    attr_reader :limit
+
+    # @return [Integer, nil] X-Rate-Limit-Remaining: requests left in 60 seconds
+    attr_reader :remaining
+
+    # @return [Integer, nil] X-Rate-Limit-Reset: seconds until the limit resets
+    attr_reader :retry_after
+
+    def initialize(request_params, error, message=nil, api_response=nil)
+      headers = error.respond_to?(:response) ? error.response&.headers : nil
+      @limit       = header_integer(headers, 'X-Rate-Limit-Limit')
+      @remaining   = header_integer(headers, 'X-Rate-Limit-Remaining')
+      @retry_after = header_integer(headers, 'X-Rate-Limit-Reset')
+      super
+    end
+
+    private
+
+    # RestClient symbolizes and underscores header names (:x_rate_limit_reset);
+    # raw hashes may keep the original form. Missing or non-numeric -> nil.
+    def header_integer(headers, name)
+      return nil unless headers.respond_to?(:each_pair)
+
+      wanted = name.downcase.tr('-', '_')
+      _, value = headers.each_pair.find { |key, _| key.to_s.downcase.tr('-', '_') == wanted }
+      value = value.first if value.is_a?(Array)
+      Integer(value.to_s.strip, 10)
+    rescue ArgumentError, TypeError
+      nil
+    end
+  end
+
   # Raised for an error body with no `message` key.
   #
   # Every error response the published collection documents carries a `message`,
