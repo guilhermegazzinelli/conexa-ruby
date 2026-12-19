@@ -225,6 +225,13 @@ RSpec.describe "2026-12 actions on existing resources" do
       expect(error.api_error_codes).to eq(["CREDIT_CARD_17"])
       expect(error.request_params.to_s).not_to include("4111")
       expect(error.message).not_to include("4111")
+
+      # The RestClient exception keeps its request, and the request keeps the
+      # payload twice: in args and encoded.
+      request = error.error.response.request
+      expect(request.args.inspect).not_to include("4111")
+      expect(request.payload.to_s).not_to include("4111")
+      expect(error.error.http_code).to eq(422)
     end
   end
 end
