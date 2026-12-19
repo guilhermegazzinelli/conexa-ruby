@@ -39,11 +39,35 @@ module Conexa
   #   @return [Hash, nil] Legal person data (cnpj, foundation_date, etc.)
   # @!attribute [r] natural_person
   #   @return [Hash, nil] Natural person data (cpf, birth_date, etc.)
+  # @!attribute [r] origin
+  #   @return [String, nil] How the customer was registered: API,
+  #     ONLINE_CONTRACTING, IMPORT, PUBLIC_REGISTRATION or BROKER. nil when the
+  #     origin was not recorded (2026-12).
+  # @!attribute [r] cell_number
+  #   @return [String, nil] Mobile number. +Customer.all(cell_number: ...)+ filters
+  #     on it (partial match, 2026-12).
   # @!attribute [r] created_at
   #   @return [String, nil] Created at timestamp (W3C format)
   #
+  # == Foreign customers: address country
+  #
+  # +POST /customer+ takes the foreigner's country as +address.countryCode+, an
+  # ISO code such as "US" (2026-12). Earlier documentation called it
+  # +address.country+. {#create} rewrites +address: { country: 'US' }+ to
+  # +country_code+ with a deprecation warning, but only when the value is a
+  # two-letter code. A country *name* ("United States") cannot be mapped to a
+  # code without guessing, so it is sent untouched. Updates (+PATCH+) are never
+  # rewritten: the 2026-12 documentation still lists +address.country+ there.
+  # Responses still carry +address.country+.
+  #
   class Customer < Model
     primary_key_attribute :customer_id
+
+    # @see Model#create
+    def create
+      translate_address_country!
+      super
+    end
 
     # @return [Array<String>] Phone numbers (empty array if null)
     def phones
@@ -110,6 +134,32 @@ module Conexa
       def charges(customer_id)
         Conexa::Charge.all(customer_id: [customer_id], limit: 100)
       end
+    end
+
+    private
+
+    # `address.country` -> `address.countryCode` for POST, when unambiguous: the
+    # caller gave no `country_code` and the value is a two-letter ISO code.
+    def translate_address_country!
+      address = @attributes["address"]
+      return unless address.respond_to?(:attributes)
+
+      attrs = address.attributes
+      country = attrs["country"]
+      return unless country.is_a?(String) && country.match?(/\A[A-Za-z]{2}\z/)
+      return if attrs.key?("country_code")
+
+      warn_address_country
+      attrs["country_code"] = country.upcase
+      attrs.delete("country")
+    end
+
+    def warn_address_country
+      self.class.deprecate(:address_country,
+                           "`address.country` foi substituído por `address.country_code` (código " \
+                           "ISO, ex.: \"US\") em POST /customer na documentação da API v2 de " \
+                           "2026-12. O valor foi convertido; atualize o código chamador. A " \
+                           "conversão será removida em conexa 0.3.0.")
     end
   end
 end
